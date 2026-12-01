@@ -10,7 +10,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@simplewebauthn/server": "^13.1.1",
-    "web-push": "^3.6.7"
+    "@simplewebauthn/server": "^14.1.0",
+    "web-push": "^4.0.0"
   }
 }
