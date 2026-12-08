@@ -2,7 +2,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import PhotoViewer, { constrainView, fitPhoto, zoomAround, MAX_SCALE, DOUBLE_TAP_SCALE } from './PhotoViewer.jsx'
+import PhotoViewer, { constrainView, fitPhoto, zoomAround, cardSize, MAX_SCALE, DOUBLE_TAP_SCALE } from './PhotoViewer.jsx'
 import LocalProfile from './LocalProfile.jsx'
 import Modals from './Modals.jsx'
 import { useStore, DEF } from '../store/useStore.js'
@@ -15,6 +15,17 @@ vi.mock('../sheets.jsx', () => ({ bwSheet: vi.fn(), heightSheet: vi.fn(), goalSh
 
 const photo = 'data:image/jpeg;base64,eA=='
 let host, root
+
+it('sizes the viewer as a window with the photo proportions, never the whole screen', () => {
+  const phone = { shellWidth: 390, shellHeight: 844 }
+  const square = cardSize({ naturalWidth: 512, naturalHeight: 512, ...phone })
+  expect(square.width).toBeLessThan(390); expect(square.height).toBeLessThan(844 * 0.8); expect(square.width).toBe(square.height)
+  const portrait = cardSize({ naturalWidth: 300, naturalHeight: 400, ...phone })
+  expect(portrait.height / portrait.width).toBeCloseTo(4 / 3, 1); expect(portrait.height).toBeLessThanOrEqual(844 * 0.78)
+  const desktop = cardSize({ naturalWidth: 512, naturalHeight: 512, shellWidth: 1600, shellHeight: 1000 })
+  expect(desktop.width).toBeLessThanOrEqual(520)
+  expect(cardSize({ naturalWidth: 0, naturalHeight: 0, ...phone }).width).toBeGreaterThan(0)
+})
 
 it('fits the photo to the viewer and enlarges small images to fill it', () => {
   expect(fitPhoto({ naturalWidth: 512, naturalHeight: 512, containerWidth: 400, containerHeight: 800 })).toEqual({ width: 400, height: 400 })
@@ -97,12 +108,15 @@ it('zoom button, keyboard and wheel change the zoom; dragging pans only while zo
   expect(stage.dataset.zoomed).toBe('true')
 })
 
-it('closes from the close button or a tap beside the photo, but not from a tap on it', async () => {
+it('closes from the close button, the dimmed page around it or a tap beside the photo, but not from a tap on it', async () => {
   const { close, stage } = await mountViewer()
   await tap(stage, 200, 400); expect(close).not.toHaveBeenCalled() // on the photo
   await act(async () => host.querySelector('[aria-label="Close"]').click()); expect(close).toHaveBeenCalledTimes(1)
+  const shell = host.querySelector('.photo-viewer')
+  await act(async () => shell.click()); expect(close).toHaveBeenCalledTimes(1) // a click with no press on the page does not dismiss
+  await pointer(shell, 'pointerdown', 5, 5); await act(async () => shell.click()); expect(close).toHaveBeenCalledTimes(2)
   await new Promise(resolve => setTimeout(resolve, 340))
-  await tap(stage, 200, 20); expect(close).toHaveBeenCalledTimes(2) // letterbox area above the square photo
+  await tap(stage, 200, 20); expect(close).toHaveBeenCalledTimes(3) // letterbox area above the square photo
 })
 
 it('opens full screen from the profile photo, stacks above the profile and closes on Escape', async () => {

@@ -34,8 +34,19 @@ export function zoomAround(view, nextScale, px, py) {
   return { scale, x: px - (px - view.x) * ratio, y: py - (py - view.y) * ratio }
 }
 
+// The viewer is a large window over a dimmed page, not the whole screen: it
+// takes the photo's own proportions inside a share of the available space.
+export function cardSize({ naturalWidth, naturalHeight, shellWidth, shellHeight }) {
+  const maxWidth = Math.min(shellWidth * 0.92, 520), maxHeight = Math.min(shellHeight * 0.78, 640)
+  const nw = naturalWidth > 0 ? naturalWidth : 1, nh = naturalHeight > 0 ? naturalHeight : 1
+  const k = Math.min(maxWidth / nw, maxHeight / nh)
+  return { width: Math.max(1, Math.round(nw * k)), height: Math.max(1, Math.round(nh * k)) }
+}
+
 export default function PhotoViewer({ src, label, close }) {
+  const shell = useRef(null), backdropPress = useRef(false)
   const stage = useRef(null), img = useRef(null)
+  const [card, setCard] = useState(null)
   const view = useRef({ scale: 1, x: 0, y: 0 }), pointers = useRef(new Map()), gesture = useRef(null), lastTap = useRef(null)
   const [zoomed, setZoomed] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -45,6 +56,11 @@ export default function PhotoViewer({ src, label, close }) {
     if (!box || !el) return null
     const containerWidth = box.clientWidth, containerHeight = box.clientHeight
     return { containerWidth, containerHeight, ...fitPhoto({ naturalWidth: el.naturalWidth, naturalHeight: el.naturalHeight, containerWidth, containerHeight }) }
+  }
+  const layout = () => {
+    const host = shell.current, el = img.current
+    if (!host || !host.clientWidth || !host.clientHeight) return
+    setCard(cardSize({ naturalWidth: el?.naturalWidth, naturalHeight: el?.naturalHeight, shellWidth: host.clientWidth, shellHeight: host.clientHeight }))
   }
   const apply = (next, { animate = false } = {}) => {
     const size = metrics(), el = img.current
@@ -131,7 +147,8 @@ export default function PhotoViewer({ src, label, close }) {
       apply(zoomAround(view.current, view.current.scale * factor, point.x, point.y))
     }
     box.addEventListener('wheel', wheel, { passive: false })
-    const resize = () => apply(view.current)
+    const resize = () => { layout(); apply(view.current) }
+    layout()
     window.addEventListener('resize', resize)
     const key = event => {
       if (event.key === '+' || event.key === '=') { event.preventDefault(); apply(zoomAround(view.current, view.current.scale * 1.5, 0, 0), { animate: true }) }
@@ -142,7 +159,14 @@ export default function PhotoViewer({ src, label, close }) {
     return () => { box.removeEventListener('wheel', wheel); window.removeEventListener('resize', resize); window.removeEventListener('keydown', key) }
   }, [])
 
-  return <div className="photo-viewer" data-testid="photo-viewer">
+  // The card size changes after layout; keep the zoom limits in step with it.
+  useEffect(() => { apply(view.current) }, [card])
+
+  // Only a press that began on the dimmed page may dismiss it, never the tail of a touch that opened the viewer.
+  return <div ref={shell} className="photo-viewer" data-testid="photo-viewer"
+    onPointerDown={event => { backdropPress.current = event.target === event.currentTarget }}
+    onClick={event => { const armed = backdropPress.current; backdropPress.current = false; if (armed && event.target === event.currentTarget) close() }}>
+    <div className="photo-viewer-card" style={card ? { width: card.width, height: card.height } : undefined}>
     <div className="photo-viewer-bar">
       <h2 className="photo-viewer-title">{label}</h2>
       {!failed && <button type="button" className="iconbtn photo-viewer-btn" aria-pressed={zoomed} aria-label={t(zoomed ? 'Zoom out' : 'Zoom in')} onClick={() => toggleZoom()}><Icon name={zoomed ? 'minus' : 'plus'} /></button>}
@@ -152,8 +176,9 @@ export default function PhotoViewer({ src, label, close }) {
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={event => up(event, true)} onLostPointerCapture={event => up(event, true)}>
       <div className="photo-viewer-frame">
         {failed ? <p className="photo-viewer-error" role="alert">{t('The image could not be read. Try another photo.')}</p>
-          : <img ref={img} className="photo-viewer-img" src={src} alt={label} draggable="false" onLoad={() => apply(view.current)} onError={() => setFailed(true)} />}
+          : <img ref={img} className="photo-viewer-img" src={src} alt={label} draggable="false" onLoad={() => { layout(); apply(view.current) }} onError={() => setFailed(true)} />}
       </div>
+    </div>
     </div>
   </div>
 }
