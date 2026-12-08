@@ -12,3 +12,4 @@
 .profile-error{color:var(--red);font-size:14px;line-height:1.4}
 .profile-form-actions{display:flex;gap:12px;margin:24px 0 0}.profile-form-actions>.btn{flex:1;min-width:96px;min-height:48px}
 @media(max-width:380px){.profile-photo-row{gap:16px}.profile-avatar{width:clamp(116px,38vw,144px)}.profile-identity .input{font-size:16px}.profile-photo-actions{gap:4px}}
+.profile-avatar.is-viewable{padding:0;font:inherit;cursor:zoom-in;-webkit-tap-highlight-color:transparent;transition:transform var(--fast,.15s) ease}.profile-avatar.is-viewable:active{transform:scale(.97)}.profile-avatar.is-viewable:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:50%}

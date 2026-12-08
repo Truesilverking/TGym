@@ -143,6 +143,15 @@ function Sheet({ sheet, active }) {
     {sheet.kind !== 'center' && <div className="grab" aria-hidden="true" />}
     {!sheet.locked && <button type="button" className="iconbtn sheet-close" aria-label={t('Close')} onClick={close}><Icon name="xmark" /></button>}
   </div>
+  // Full-screen photo viewer: its own black stage, no card, no swipe-to-dismiss
+  // (the gestures belong to pinch, pan and double-tap zoom). Back and Escape still close it.
+  if (sheet.kind === 'photo') {
+    return (
+      <div inert={!active} aria-hidden={!active || undefined}>
+        <div className="photo-viewer-host" ref={panel} role="dialog" aria-label="TGym" aria-modal={active || undefined} tabIndex={-1}>{sheet.render(close)}</div>
+      </div>
+    )
+  }
   if (sheet.kind === 'center') {
     return (
       <div inert={!active} aria-hidden={!active || undefined}>

@@ -8,6 +8,7 @@ import { bwSheet, goalSheet, heightSheet } from '../sheets.jsx'
 import { weightConversionFactor, weightUnit } from '../lib/weight-units.js'
 import { Button, Row, Section } from './ui.jsx'
 import Icon from './Icon.jsx'
+import { openPhotoViewer } from './PhotoViewer.jsx'
 import './LocalProfile.css'
 
 // A display profile belongs to the existing persisted training state. It never
@@ -89,7 +90,7 @@ export default function LocalProfile({ close }) {
   return <div className={'local-profile' + (editing ? ' is-editing' : '')} data-tour="profile-editor">
     <div className="profile-heading"><h3>{t('Profile')}</h3>{!editing && <Button type="button" icon="pencil" onClick={edit}>{t('Edit')}</Button>}</div>
     <form onSubmit={save}>
-      <div className="profile-photo-row"><div className="profile-avatar-wrap"><div className="profile-avatar">{displayPhoto ? <img src={displayPhoto} alt={t('Profile photo')} /> : <Icon name="person" />}</div>
+      <div className="profile-photo-row"><div className="profile-avatar-wrap">{displayPhoto ? <button type="button" className="profile-avatar is-viewable" aria-label={t('View photo')} onClick={() => openPhotoViewer(displayPhoto, displayName || t('Profile photo'))}><img src={displayPhoto} alt="" /></button> : <div className="profile-avatar"><Icon name="person" /></div>}
         {editing && <div className="profile-photo-actions"><Button type="button" icon="pencil" aria-label={t(photo ? 'Change photo' : 'Add photo')} onClick={() => file.current?.click()} disabled={busy || saving} />
           {photo && <Button type="button" variant="ghost" icon="trash" aria-label={t('Remove photo')} disabled={busy || saving} onClick={() => {request.current++;setPhoto('')}} />}</div>}
         </div>

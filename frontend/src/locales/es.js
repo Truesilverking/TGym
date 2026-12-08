@@ -2011,6 +2011,7 @@ export default {
   "Change photo": "Cambiar foto",
   "Add photo": "Añadir foto",
   "Remove photo": "Eliminar foto",
+  "View photo": "Ver foto",
   "Profile saved": "Perfil guardado",
   "Personal data": "Datos personales",
   "These values use your existing measurements and goals.": "Estos valores utilizan tus medidas y objetivos actuales.",
