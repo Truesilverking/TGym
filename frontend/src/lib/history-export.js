@@ -15,10 +15,14 @@ const csvCell = value => {
   return `"${safe.replaceAll('"', '""')}"`
 }
 const exerciseOf = (S, entry) => (S.customEx || []).find(exercise => exercise.id === entry.id) || EXIDX[entry.id] || { id: entry.id, n: entry.n || entry.exercise?.n || entry.muscleSnapshot?.n || entry.id }
-export function filteredHistory(S, { query = '', period = 'all', now = Date.now() } = {}) {
+export function filteredHistory(S, { query = '', period = 'all', routineId = '', now = Date.now() } = {}) {
   const cutoff = period === 'all' ? '' : isoOf(new Date(now - Number(period) * 86400000))
   const needle = query.trim().toLocaleLowerCase()
-  return loggedWorkouts(S).filter(w => (!cutoff || w.d >= cutoff) && (!needle || [w.name, w.d, w.note, ...(w.entries || []).map(e => exerciseNameSearchText(exerciseOf(S, e))), ...(w.entries || []).map(e => S.exerciseAliases?.[e.id] || '')].join(' ').toLocaleLowerCase().includes(needle)))
+  return loggedWorkouts(S).filter(w =>
+    (!cutoff || w.d >= cutoff) &&
+    (!routineId || (routineId === '__freestyle__' ? !w.routineId : w.routineId === routineId)) &&
+    (!needle || [w.name, w.d, w.note, ...(w.entries || []).map(e => exerciseNameSearchText(exerciseOf(S, e))), ...(w.entries || []).map(e => S.exerciseAliases?.[e.id] || '')].join(' ').toLocaleLowerCase().includes(needle))
+  )
 }
 export function historyCsv(S, filters) {
   const rows = [[t('Date'), t('Start time'), t('End time'), t('Workout duration (min)'), t('Routine'), t('Exercise'), t('Alias'), t('Set'), t('Weight'), t('Unit'), t('Reps'), t('Set duration (s)'), t('Notes'), t('Activity type'), t('Source'), t('Distance (km)'), t('Average heart rate (bpm)'), t('Energy (kcal)'), t('Steps'), t('Elevation gain (m)'), t('Perceived effort (1–10)')]]

@@ -83,6 +83,7 @@ export default function Nutrition() {
   const [selectedDate, setDateIso] = useState(null)
   const [weekOffset, setWeekOffset] = useState(0)
   const dateIso = selectedDate || today
+  const baseGoals = getNutritionGoals(S)
   const daily = getDailyNutrition(S, dateIso)
   const { goals, totals } = daily
   const isToday = dateIso === today
@@ -146,7 +147,10 @@ export default function Nutrition() {
       <section className="card plate" id="nutrition-calories" aria-label={t('Daily calories')}>
         <div className="nutri-head">
           <div>
-            <div className="lbl2">{t('Daily calories')}</div>
+            <div className="lbl2 row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <span>{t('Daily calories')}</span>
+              {baseGoals.cycleTrainingDays === true && <span className={'tag nocap' + (goals.isTrainingDay ? ' acc' : '')}>{t(goals.isTrainingDay ? 'Training day' : 'Rest day')}</span>}
+            </div>
             <div className="nutri-figure">{totals.calories}<small>/ {goals.calories} kcal</small></div>
           </div>
           <div className={'nutri-left' + (remaining < 0 ? ' over' : '')}>
@@ -344,10 +348,12 @@ function NutritionGoalsSheet({ close, S, goals }) {
   const [weightKg, setWeightKg] = useState(lastWeight ? Math.round((weightUnit === 'lb' ? lastWeight.w / LB_PER_KG : Number(lastWeight.w)) * 10) / 10 : 75)
   const storedHeight = Number(S.heightCm)
   const [heightCm, setHeightCm] = useState(Number.isFinite(storedHeight) && storedHeight > 0 ? Math.round(storedHeight * (S.measurementUnit === 'in' ? CM_PER_IN : 1) * 100) / 100 : 175)
-  const [age, setAge] = useState(28)
+  const profileAge = Number.isInteger(S.profile?.age) && S.profile.age >= 1 && S.profile.age <= 120 ? S.profile.age : 28
+  const [age, setAge] = useState(profileAge)
   const [sex, setSex] = useState(S.body === 'female' ? 'female' : 'male')
   const [activity, setActivity] = useState('moderate')
   const [goal, setGoal] = useState('maintain')
+  const [cycleTrainingDays, setCycleTrainingDays] = useState(goals.cycleTrainingDays === true)
   const preview = calculateTDEE({ weightKg, heightCm, age, sex, activity, goal })
   const committed = useRef(false)
   const form = useRef(null)
@@ -358,11 +364,18 @@ function NutritionGoalsSheet({ close, S, goals }) {
     if (committed.current) return
     if (form.current?.querySelector('[aria-invalid="true"]')) { toast(t('Enter a valid number')); return }
     committed.current = true
-    if (!saveChange(() => updateNutritionGoals(values))) { committed.current = false; return }
+    if (!saveChange(() => updateNutritionGoals({ ...values, cycleTrainingDays }))) { committed.current = false; return }
     toast(t('Nutrition goals updated'))
     close()
   }
   const setField = key => value => setManual(m => ({ ...m, [key]: value }))
+  const cycleRow = (
+    <div className="sect-b" style={{ marginTop: 14 }}>
+      <Row title={t('Cycle calories on training days')} subtitle={t('Adds +200 kcal and +40 g carbs on training days, and reduces rest days.')}>
+        <Switch checked={cycleTrainingDays} onChange={setCycleTrainingDays} />
+      </Row>
+    </div>
+  )
 
   return (
     <div ref={form}>
@@ -386,6 +399,7 @@ function NutritionGoalsSheet({ close, S, goals }) {
           </div>
           <div className="field-label" style={{ marginTop: 14 }}>{t('Goal')}</div>
           <Segmented options={[{ value: 'cut', label: t('Cut') }, { value: 'maintain', label: t('Maintain') }, { value: 'bulk', label: t('Bulk') }]} value={goal} onChange={setGoal} />
+          {cycleRow}
           <div style={{ height: 16 }} />
           <div className="nutri-result">
             <div className="lbl2">{t('Suggested target')}</div>
@@ -410,6 +424,7 @@ function NutritionGoalsSheet({ close, S, goals }) {
             <label><span className="field-label">{t('Fat (g)')}</span><NumberField className="field" decimal={false} value={manual.fat} onChange={setField('fat')} validation={{ min: NUTRITION_GOAL_MINIMUMS.fat }} retainInvalid /></label>
             <label><span className="field-label">{t('Daily water (ml)')}</span><NumberField className="field" decimal={false} value={manual.water} onChange={setField('water')} validation={{ min: NUTRITION_GOAL_MINIMUMS.water }} retainInvalid /></label>
           </div>
+          {cycleRow}
           <div style={{ height: 16 }} />
           <Button variant="primary" disabled={!validManual} onClick={() => save(manual)}>{t('Save goals')}</Button>
         </>

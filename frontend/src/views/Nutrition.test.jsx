@@ -283,3 +283,26 @@ it.each([
     expect(useStore.getState().S.bodyweight).toEqual(before.bodyweight)
   } finally { act(() => root.unmount()); container.remove() }
 })
+
+it('prefills age from profile and toggles cycleTrainingDays with training-day badge', () => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-14T12:00:00'))
+  const S = structuredClone(DEF)
+  S.lang = 'en'
+  S.profile = { name: 'Tester', age: 34 }
+  S.routines = [{ id: 'r1', name: 'Push', ex: [] }]
+  S.week = { 3: ['r1'] } // Wednesday = 2026-10-14
+  useStore.setState({ S })
+  const container = document.createElement('div'); document.body.appendChild(container)
+  const root = createRoot(container)
+  try {
+    act(() => root.render(<WithSheets />))
+    act(() => container.querySelector('[aria-label="Nutrition goals"]').click())
+    expect(Number(input(container, 'Age').value)).toBe(34)
+    const toggle = [...container.querySelectorAll('[role="switch"]')].find(el => el.closest('.lrow')?.textContent?.includes('Cycle calories on training days'))
+    expect(toggle).toBeTruthy()
+    act(() => toggle.click())
+    act(() => button(container, 'Apply recommendation').click())
+    expect(useStore.getState().S.nutrition.goals.cycleTrainingDays).toBe(true)
+    expect(container.textContent).toContain('Training day')
+  } finally { act(() => root.unmount()); container.remove() }
+})

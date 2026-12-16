@@ -41,6 +41,7 @@ import './Stats.css'
 import { isWarmupRow } from '../lib/workout-model.js'
 
 import { bmiBand, bmiFor, MEASURE_FIELDS, measurementValue } from '../lib/stats-insights.js'
+import { weightMovingAverage, weeklyWeightRate } from '../lib/weight-trend.js'
 import { trainingStreak } from '../lib/training-plan.js'
 import { useLocalNow } from '../lib/use-local-now.js'
 import StreakFlame from '../components/StreakFlame.jsx'
@@ -146,11 +147,6 @@ function MuscleBalance({ S, exportFilters, onExercise }) {
   const strength = useMemo(() => view === 'strength' ? strengthOf(workouts, now, { bodyweightKg, unit: S.unit }) : {}, [view, workouts, now, bodyweightKg, S.unit])
   const muscleExercises = useMemo(() => (sel ? strengthExerciseRowsForMuscle(S, now, sel) : []), [S, now, sel, lang])
   const lastTrained = useMemo(() => view === 'strength' ? latestMuscleTraining(workouts) : {}, [view, workouts])
-  const strengthHint = slug => {
-    if (lastTrained[slug] == null) return t('not trained')
-    const weeks = weeksSinceTraining(now, lastTrained[slug])
-    return t('Weeks since training: {0}', weeks)
-  }
   const toggleSel = m => setSel(s => (s === m ? null : m))
   const inWin = S.workouts.filter(w =>
     win === 0 ? true
@@ -352,8 +348,13 @@ function Stats({ focus = null, standaloneControl = true, hideHeader = false, hea
   const kind = displayScale(S)
   const hd = scaleName(kind)
 
-  const bwPts = S.bodyweight.filter(b => range === 0 || (b.t || new Date(b.d).getTime()) > now - range * 86400000)
-    .map(b => ({ t: b.t || new Date(b.d).getTime(), y: b.w, d: b.d }))
+  const bwPts = useMemo(
+    () => S.bodyweight.filter(b => range === 0 || (b.t || new Date(b.d).getTime()) > now - range * 86400000)
+      .map(b => ({ t: b.t || new Date(b.d).getTime(), y: b.w, d: b.d })),
+    [S.bodyweight, range, now],
+  )
+  const bwTrendPts = useMemo(() => weightMovingAverage(bwPts, 7), [bwPts])
+  const bwRate = useMemo(() => weeklyWeightRate(bwPts), [bwPts])
   const bw30 = S.bodyweight.filter(b => (b.t || new Date(b.d).getTime()) > now - 30 * 86400000)
   const bwDelta30 = bw30.length > 1 ? bw30[bw30.length - 1].w - bw30[0].w : null
   const workouts = S.workouts
@@ -519,7 +520,14 @@ function Stats({ focus = null, standaloneControl = true, hideHeader = false, hea
         </div>
         <Segmented className="seg-range" value={range} onChange={setRange}
           options={[{ value: 30, label: '1M' }, { value: 90, label: '3M' }, { value: 365, label: '1Y' }, { value: 0, label: t('All') }]} />
-        <div className="chart"><LineChart points={bwPts} h={160} unit={S.unit} goal={S.targetW} /></div>
+        <div className="chart"><LineChart points={bwPts} trendPoints={bwTrendPts} h={160} unit={S.unit} goal={S.targetW} /></div>
+        {bwTrendPts.length >= 2 && <div className="bw-trend-row small dim">
+          <span className="bw-trend-swatch" aria-hidden="true" />
+          <span>{t('7-day trend')}</span>
+          {bwRate != null && <span style={{ color: bwDeltaColor(bwRate, latestWeight?.w || 0), fontWeight: 600 }}>
+            · {(bwRate > 0 ? '+' : bwRate < 0 ? '−' : '') + fmtNum(Math.abs(bwRate)) + ' ' + S.unit + '/' + t('wk')}
+          </span>}
+        </div>}
       </div>
 
       <div className="card" {...sectionProps('measurements')}>

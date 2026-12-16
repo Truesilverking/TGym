@@ -1,6 +1,7 @@
 import RoutineList from '../components/RoutineList.jsx'
 import ModuleSwitch from '../components/ModuleSwitch.jsx'
-import { reorderRoutine, orderedRoutines } from '../lib/routine-order.js'
+import { reorderRoutine, orderedRoutines, duplicateRoutine } from '../lib/routine-order.js'
+import { useUI } from '../store/useUI.js'
 import { routineIds, removeRoutineAssignments } from '../lib/daily-plan.js'
 import { openActivityEditor } from '../components/Activities.jsx'
 import { TrainingPauseAction } from '../components/TrainingPauseCard.jsx'
@@ -59,6 +60,10 @@ export default function Plan() {
     update(s => { s.routines = s.routines.filter(x => x.id !== r.id); removeRoutineAssignments(s,r.id) })
     setUndoVisible(true)
   }
+  const duplicateOne = r => {
+    update(s => { duplicateRoutine(s, r.id, name => t('{0} (Copy)', name)) })
+    useUI.getState().toast(t('Routine duplicated'))
+  }
   const restoreDeleted = () => {
     if (sessionStorage.getItem('framegym_deleted_routines')) return restoreAll()
     try {
@@ -99,7 +104,7 @@ export default function Plan() {
         <h4 className="sec" style={{ margin: 0 }}>{t('Routines')}</h4>
         <div className="row" style={{ gap: 6 }}><Button size="sm" variant="tinted" icon="sparkles" onClick={guidedPlansSheet}>{t('Guided')}</Button><Button size="sm" variant="tinted" icon="plus" onClick={addRoutine}>{t('New')}</Button></div>
       </div>
-      {S.routines.length ? <RoutineList S={S} onOpen={id=>nav('/plan/r/'+id)} onDelete={deleteOne} onInfo={routineMuscleSheet} onReorder={(id,target)=>update(s=>reorderRoutine(s,id,target))}/> : <>
+      {S.routines.length ? <RoutineList S={S} onOpen={id=>nav('/plan/r/'+id)} onDelete={deleteOne} onInfo={routineMuscleSheet} onDuplicate={duplicateOne} onReorder={(id,target)=>update(s=>reorderRoutine(s,id,target))}/> : <>
         <div className="empty"><div className="ico"><Icon name="clipboard" /></div>{t('No routines yet.')}<br />{t('Create one or load the starter plan.')}</div>
         <Button icon="sparkles" onClick={guidedPlansSheet}>{t('Choose a guided plan')}</Button>
       </>}

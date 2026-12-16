@@ -1,5 +1,6 @@
 import { nextDailyRoutine } from '../lib/daily-plan.js'
 import { isTrainingPaused } from '../lib/training-pause.js'
+import { useShallow } from 'zustand/react/shallow'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { todayISO } from '../lib/format.js'
@@ -11,10 +12,9 @@ const DOCK_PAGES = new Set(['/home','/plan','/library','/nutrition','/stats','/b
 
 export default function TabBar({ onStart }) {
   const nav = useNavigate(), loc = useLocation()
-  const S = useStore(s => s.S)
-  const user = useStore(s => s.user)
-  const isGuest = useStore(s => s.isGuest())
-  const onboarding = useStore(s => s.needsMobileOnboarding)
+  const { hasActive, user, isGuest, onboarding } = useStore(
+    useShallow(s => ({ hasActive: !!s.S.active, user: s.user, isGuest: s.isGuest(), onboarding: s.needsMobileOnboarding }))
+  )
   const page = loc.pathname.replace(/\/+$/,'') || '/home'
   // Workout, Settings and editors continue to own their full-screen navigation.
   if (!(user || isGuest) || onboarding || !DOCK_PAGES.has(page)) return null
@@ -22,6 +22,7 @@ export default function TabBar({ onStart }) {
   const cur = loc.pathname.split('/')[1] || 'home'
   const owner = { history:'stats', progress:'stats', body:'stats', records:'stats', library:'plan' }
   const startWorkout = () => {
+    const S = useStore.getState().S
     if (!S.active) {
       if (isTrainingPaused(S,todayISO())) { onStart(); return }
       const routine = nextDailyRoutine(S,todayISO())
@@ -38,9 +39,9 @@ export default function TabBar({ onStart }) {
   return <nav id="tabbar" className="persistent-navigation" aria-label={t('Main navigation')} data-tour="navigation">
     {tab('home','house','/home','Today')}
     {tab('plan','calendar','/plan','Routine')}
-    <button type="button" data-tour="start" className={'start'+(S.active?' rec':'')} onClick={startWorkout}>
-      <span className="cir"><Icon name={S.active?'play':'dumbbell'}/></span>
-      <span>{t(S.active?'Resume':'Start')}</span>
+    <button type="button" data-tour="start" className={'start'+(hasActive?' rec':'')} onClick={startWorkout}>
+      <span className="cir"><Icon name={hasActive?'play':'dumbbell'}/></span>
+      <span>{t(hasActive?'Resume':'Start')}</span>
     </button>
     {tab('nutrition','fork','/nutrition','Nutrition')}
     {tab('stats','chart','/stats','Stats')}

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { historyCsv } from './History.jsx'
+import { filteredHistory, historyCsv } from './History.jsx'
 
 describe('history export', () => {
   it('includes workout times and duration alongside set data', () => {
@@ -53,4 +53,16 @@ it.each([{side:true,reps:16}, {side:true,repsPerSide:true,reps:8}])('exports the
  const state={unit:'kg',workouts:[{name:'Test',entries:[{id:'0025',target,sets:[{r:target.reps,w:20,done:true}]}]}]}
  const before=structuredClone(state),lines=historyCsv(state).split('\r\n'),cells=lines[1].split(',')
  expect(cells[10]).toBe('"8"');expect(cells.at(-1)).toBe('"8"');expect(state).toEqual(before)
+})
+
+it('filters history and CSV by routineId including freestyle sessions', () => {
+ const state = {
+  unit: 'kg',
+  workouts: [
+   { id: '1', d: '2026-10-01', name: 'Push', routineId: 'r-push', entries: [] },
+   { id: '2', d: '2026-10-02', name: 'Freestyle', routineId: null, entries: [] },
+  ],
+ }
+ expect(filteredHistory(state, { routineId: 'r-push' }).map(w => w.id)).toEqual(['1'])
+ expect(filteredHistory(state, { routineId: '__freestyle__' }).map(w => w.id)).toEqual(['2'])
 })

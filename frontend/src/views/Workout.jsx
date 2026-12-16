@@ -17,6 +17,7 @@ import { t, exerciseNameFor, dateLocale } from '../lib/i18n.js'
 import { api } from '../lib/api.js'
 import { setProgressHighWater, supersetFlowStep, restAfterSet, restOnRecheck } from '../lib/supersetFlow.js'
 import Media from '../components/Media.jsx'
+import HandsFreeConsole from '../components/HandsFreeConsole.jsx'
 import LoadProgressionChoice from '../components/LoadProgressionChoice.jsx'
 import { buildSessionExercise, resolveLoadProgression } from '../lib/session-prescription.js'
 import { startFlow, exercisePicker, exConfigSheet, exerciseDetailSheet, topWeightSheet, finishWorkout, workoutCompleteSheet, confirmSheet, exerciseNoteSheet, sessionNoteSheet, plateCalculatorSheet } from '../sheets.jsx'
@@ -390,6 +391,8 @@ function ActiveWorkout() {
   const S = useStore(s => s.S)
   const update = useStore(s => s.update)
   const { startRest, stopRest, work } = useUI()
+  const hasSheet = useUI(s => (s.sheets?.length || 0) > 0)
+  const [handsFree, setHandsFree] = useState(false)
   const A = S.active
   const timedGeneration = useRef(0)
   const timedTarget = useRef(null)
@@ -409,6 +412,13 @@ function ActiveWorkout() {
   const unit = A.entries.length ? unitOf(units, cur) : []
   const unitIdx = units.findIndex(u => u === unit)
   const isSuperset = unit.length > 1
+  const activeEntry = A.entries[cur]
+  const activeMode = activeEntry ? modeOf({ ...(activeEntry.target || {}), id: activeEntry.id }) : null
+  const activeSetIdx = activeEntry ? activeEntry.sets.findIndex(row => !row.done) : -1
+  const canHandsFree = activeMode === 'reps' && activeSetIdx >= 0
+  useEffect(() => {
+    if (handsFree && (!canHandsFree || hasSheet)) setHandsFree(false)
+  }, [handsFree, canHandsFree, hasSheet])
   // Superset flow: keep the active exercise in view - completing a set scrolls to the
   // next exercise in the group, then back up to the first exercise of the next round.
   const exRefs = useRef({})
@@ -676,7 +686,7 @@ function ActiveWorkout() {
   return <div className="narrow">
     <div className="hdr workout-header">
       <div className="workout-identity"><div className="workout-name">{A.name}</div>{A.dailyPlanTotal>1 && A.dailyPlanIndex>=0 && <div className="workout-day-position">{t('Workout {0} of {1}',A.dailyPlanIndex+1,A.dailyPlanTotal)}</div>}</div>
-      <div className="workout-clock-control"><span className="sub"><Elapsed workout={A} /> · {t('{0} sets', done + '/' + total)}</span><button type="button" className="iconbtn" disabled={!!work} aria-label={t(A.timerPausedAt == null ? 'Pause workout timer' : 'Resume workout timer')} title={t(A.timerPausedAt == null ? 'Pause workout timer' : 'Resume workout timer')} aria-pressed={A.timerPausedAt != null} onClick={() => { if(A.timerPausedAt == null)stopRest(); update(s => { if(s.active)s.active = s.active.timerPausedAt == null ? {...pauseWorkoutClock(s.active),pauseReason:'manual'} : resumeWorkoutClock(s.active) }) }}><Icon name={A.timerPausedAt == null ? 'pause' : 'play'} /></button><button type="button" className="iconbtn workout-music-btn" aria-label={t('Spotifree Music')} title={t('Spotifree Music')} onClick={() => launchSpotifree()}><Icon name="music" /></button></div>
+      <div className="workout-clock-control"><span className="sub"><Elapsed workout={A} /> · {t('{0} sets', done + '/' + total)}</span><button type="button" className="iconbtn" disabled={!!work} aria-label={t(A.timerPausedAt == null ? 'Pause workout timer' : 'Resume workout timer')} title={t(A.timerPausedAt == null ? 'Pause workout timer' : 'Resume workout timer')} aria-pressed={A.timerPausedAt != null} onClick={() => { if(A.timerPausedAt == null)stopRest(); update(s => { if(s.active)s.active = s.active.timerPausedAt == null ? {...pauseWorkoutClock(s.active),pauseReason:'manual'} : resumeWorkoutClock(s.active) }) }}><Icon name={A.timerPausedAt == null ? 'pause' : 'play'} /></button>{canHandsFree && <button type="button" className="iconbtn" aria-label={t('Hands-free mode')} title={t('Hands-free mode')} onClick={() => setHandsFree(true)}><Icon name="headphones" /></button>}<button type="button" className="iconbtn workout-music-btn" aria-label={t('Spotifree Music')} title={t('Spotifree Music')} onClick={() => launchSpotifree()}><Icon name="music" /></button></div>
       <div className="workout-session-actions">
       <button className="iconbtn" aria-label={t('Discard')} onClick={() => confirmSheet({ title: t('Discard workout?'), message: t('The sets you logged in this session will be lost.'), confirmText: t('Discard'), danger: true, onConfirm: () => { if (useStore.getState().S.active?.id !== A.id) return; update(s => { s.active = null }); timedGeneration.current++; useUI.getState().stopWork(); stopRest(); nav('/home') } })}><Icon name="xmark" /></button>
       <button className="iconbtn" style={{ color: 'var(--acc)' }} aria-label={t('Finish')} onClick={finishWorkout}><Icon name="check" /></button>
@@ -685,7 +695,34 @@ function ActiveWorkout() {
     <div className="wprog"><i style={{ width: (total ? done / total * 100 : 0) + '%' }} /></div>
 
     {A.entries.length ? <>
-      <div className="muted small" style={{ marginBottom: 6 }}>{isSuperset ? t('Superset {0} / {1}', unitIdx + 1, units.length) : t('Exercise {0} / {1}', unitIdx + 1, units.length)}</div>
+      <button type="button" className="workout-exercise-jump" onClick={() => useUI.getState().openSheet(close => <>
+        <h3>{t('Workout exercises')}</h3>
+        <div className="list">
+          {units.map((u, uIdx) => {
+            const unitEntries = u.map(idx => A.entries[idx]).filter(Boolean)
+            const label = unitEntries.map(e => exerciseNameFor(exOr(e.id), { entry: e, routineId: A.routineId })).join(' + ')
+            const unitDoneSets = unitEntries.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0)
+            const unitTotalSets = unitEntries.reduce((n, e) => n + e.sets.length, 0)
+            const unitAllDone = unitEntries.length > 0 && unitEntries.every(e => {
+              const workRows = e.sets.filter(s => !isWarmupRow(s))
+              return (workRows.length ? workRows : e.sets).every(s => s.done)
+            })
+            return <button key={u[0]} type="button" className={'item' + (uIdx === unitIdx ? ' workout-jump-current' : '')}
+              onClick={() => { update(s => { if (s.active) s.active.cur = u[0] }); close() }}>
+              <span className="lrow-i">{uIdx + 1}</span>
+              <div className="grow" style={{ textAlign: 'left', minWidth: 0 }}>
+                <div className="tt capitalize">{label}</div>
+                <div className="ss">{t('{0} sets', unitDoneSets + '/' + unitTotalSets)}</div>
+              </div>
+              {unitAllDone ? <Icon name="checkCircle" style={{ color: 'var(--acc)', flex: 'none' }} />
+                : uIdx === unitIdx ? <span className="tag acc">{t('Current')}</span> : null}
+            </button>
+          })}
+        </div>
+      </>)}>
+        <span>{isSuperset ? t('Superset {0} / {1}', unitIdx + 1, units.length) : t('Exercise {0} / {1}', unitIdx + 1, units.length)}</span>
+        <Icon name="chevronDown" />
+      </button>
       {isSuperset ? (
         <div className="ss-card">
           <div className="ss-hd" style={{ justifyContent: 'space-between' }}>
@@ -743,6 +780,29 @@ function ActiveWorkout() {
         {allDone ? t('Finish workout') : t('Finish workout early · {0} exercises', exDone + '/' + workEntries.length)}
       </button>
     })()}
+    {handsFree && canHandsFree && <HandsFreeConsole
+      exerciseName={exerciseNameFor(exOr(activeEntry.id), { entry: activeEntry, routineId: A.routineId })}
+      setIndex={activeSetIdx}
+      totalSets={activeEntry.sets.length}
+      weight={activeEntry.sets[activeSetIdx]?.w || 0}
+      reps={displayReps(activeEntry.sets[activeSetIdx]?.r, activeEntry.target) || 0}
+      unit={S.unit}
+      onAdjustWeight={delta => {
+        const curW = activeEntry.sets[activeSetIdx]?.w || 0
+        setField(cur, activeSetIdx, 'w', Math.max(0, Math.round((curW + delta) * 100) / 100))
+      }}
+      onAdjustReps={delta => {
+        const s = activeEntry.sets[activeSetIdx]
+        if (!s) return
+        const cfg = { ...(activeEntry.target || {}), id: activeEntry.id }
+        const step = repStep(cfg)
+        const bounds = actualRepValidation(activeEntry, s, activeSetIdx)
+        const next = Math.max(bounds.min ?? 0, Math.min(bounds.max ?? Number.MAX_SAFE_INTEGER, Math.round((s.r || 0) + delta * step)))
+        setField(cur, activeSetIdx, 'r', next)
+      }}
+      onCompleteSet={() => toggle(cur, activeSetIdx)}
+      onClose={() => setHandsFree(false)}
+    />}
   </div>
 }
 

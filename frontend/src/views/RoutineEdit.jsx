@@ -3,6 +3,8 @@ import { openActivityEditor } from '../components/Activities.jsx'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
+import { duplicateRoutine } from '../lib/routine-order.js'
 import { exOr } from '../lib/exercises.js'
 import { activeProfile, exAvailable } from '../lib/equipment.js'
 import { uid } from '../lib/format.js'
@@ -139,6 +141,15 @@ export default function RoutineEdit() {
       <Button variant="primary" style={{ flex: 2 }} onClick={() => exercisePicker(ex => exConfigSheet(ex, null, cfg => edit(x => { x.push({ id: ex.id, ...cfg }) }), null, r))} icon="plus">{t('Add exercise')}</Button>
       <Button style={{ flex: 1 }} onClick={() => openActivityEditor({ routineId: id })}>{t('Add activity')}</Button>
     </div>
+    <div style={{ height: 10 }} />
+    <Button icon="copy" onClick={() => {
+      let created = null
+      update(s => { created = duplicateRoutine(s, id, name => t('{0} (Copy)', name)) })
+      if (created) {
+        useUI.getState().toast(t('Routine duplicated'))
+        nav('/plan/r/' + created.id)
+      }
+    }}>{t('Duplicate routine')}</Button>
     <div style={{ height: 10 }} />
     <Button variant="danger" onClick={() => confirmSheet({
       title: t('Delete routine?'), message: t('“{0}” and its exercises will be removed.', r.name), confirmText: t('Delete'), danger: true,

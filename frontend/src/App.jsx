@@ -1,8 +1,9 @@
 import { todayISO } from './lib/format.js'
 import { dailyPlan } from './lib/daily-plan.js'
 import { syncWebAudioPreferences } from './lib/web-audio-preferences.js'
-import { createContext, useContext, useEffect, useLayoutEffect, useRef } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 import { HashRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { useShallow } from 'zustand/react/shallow'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { primeAudio, stopSound, reportSoundError } from './lib/sound.js'
@@ -21,12 +22,12 @@ import ErrorBoundary from './components/ErrorBoundary.jsx'
 import Modals from './components/Modals.jsx'
 import Toast from './components/Toast.jsx'
 import RestTimer from './components/RestTimer.jsx'
-import Login from './views/Login.jsx'
-import MobileOnboarding from './views/MobileOnboarding.jsx'
-import RoutineEdit from './views/RoutineEdit.jsx'
+const Login = lazy(() => import('./views/Login.jsx'))
+const MobileOnboarding = lazy(() => import('./views/MobileOnboarding.jsx'))
+const RoutineEdit = lazy(() => import('./views/RoutineEdit.jsx'))
 import Workout from './views/Workout.jsx'
-import Settings from './views/Settings.jsx'
-import Admin from './views/Admin.jsx'
+const Settings = lazy(() => import('./views/Settings.jsx'))
+const Admin = lazy(() => import('./views/Admin.jsx'))
 import AppLock from './components/AppLock.jsx'
 import AppUpdate from './components/AppUpdate.jsx'
 import OfflineStatus from './components/OfflineStatus.jsx'
@@ -59,20 +60,22 @@ function applyPrefs(theme, accent, reduceMotion = false) {
 }
 
 export function ThemePreferences() {
-  const S = useStore(s => s.S)
-  const language = Object.hasOwn(LANGS, S.lang) ? S.lang : 'en'
+  const { theme, accent, reduceMotion, lang } = useStore(
+    useShallow(s => ({ theme: s.S.theme, accent: s.S.accent, reduceMotion: s.S.reduceMotion, lang: s.S.lang }))
+  )
+  const language = Object.hasOwn(LANGS, lang) ? lang : 'en'
   useLayoutEffect(() => installViewportLayout(), [])
-  useLayoutEffect(() => { applyPrefs(S.theme, S.accent, S.reduceMotion) }, [S.theme, S.accent, S.reduceMotion])
+  useLayoutEffect(() => { applyPrefs(theme, accent, reduceMotion) }, [theme, accent, reduceMotion])
   // 'system' needs to react live if the OS theme flips while the app is open, not just on
   // the next mount — a fixed 'dark'/'light' choice never re-fires this since matchMedia
   // isn't consulted for those.
   useEffect(() => {
-    if (S.theme !== 'system' || !window.matchMedia) return
+    if (theme !== 'system' || !window.matchMedia) return
     const mql = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => applyPrefs(S.theme, S.accent, S.reduceMotion)
+    const onChange = () => applyPrefs(theme, accent, reduceMotion)
     mql.addEventListener('change', onChange)
     return () => mql.removeEventListener('change', onChange)
-  }, [S.theme, S.accent, S.reduceMotion])
+  }, [theme, accent, reduceMotion])
   useEffect(() => { setLang(language) }, [language])
   useEffect(() => { document.documentElement.lang = language }, [language])
   return null
@@ -134,15 +137,39 @@ function Shell() {
   const nativeNavigate = useRef(navigate)
   nativeNavigate.current = navigate
   const loc = useLocation()
-  const { S, user, ready, storageError, storageWarning, storageDiagnostics } = useStore()
+  const {
+    user, ready, storageError, storageWarning, storageDiagnostics,
+    isGuest, needsMobileOnboarding,
+    active, keepAwake, sound, soundMuted, soundVolume, notificationSoundOn,
+    sounds, customSounds, vibration, reminder, accent, theme,
+  } = useStore(useShallow(s => ({
+    user: s.user,
+    ready: s.ready,
+    storageError: s.storageError,
+    storageWarning: s.storageWarning,
+    storageDiagnostics: s.storageDiagnostics,
+    isGuest: s.isGuest(),
+    needsMobileOnboarding: s.needsMobileOnboarding,
+    active: s.S.active,
+    keepAwake: s.S.keepAwake,
+    sound: s.S.sound,
+    soundMuted: s.S.soundMuted,
+    soundVolume: s.S.soundVolume,
+    notificationSoundOn: s.S.notificationSoundOn,
+    sounds: s.S.sounds,
+    customSounds: s.S.customSounds,
+    vibration: s.S.vibration,
+    reminder: s.S.reminder,
+    accent: s.S.accent,
+    theme: s.S.theme,
+  })))
   const workoutLinks = useContext(WorkoutLinkContext)
-  const isGuest = useStore(s => s.isGuest())
-  const needsMobileOnboarding = useStore(s => s.needsMobileOnboarding)
   const langV = useLang()   // re-renders the whole shell when the language (pack) changes
   useEffect(() => {
-    if (ready && !MOBILE) syncWebAudioPreferences(S)
-    if (ready) void syncNativeSounds(S).catch(error => reportSoundError('native-configure', error))
-  }, [ready, S.sound, S.soundMuted, S.soundVolume, S.notificationSoundOn, S.sounds, S.customSounds, S.vibration, S.reminder, S.accent, langV])
+    const state = useStore.getState().S
+    if (ready && !MOBILE) syncWebAudioPreferences(state)
+    if (ready) void syncNativeSounds(state).catch(error => reportSoundError('native-configure', error))
+  }, [ready, sound, soundMuted, soundVolume, notificationSoundOn, sounds, customSounds, vibration, reminder, accent, langV])
   useEffect(() => {
     const unlock = event => { if (event.isTrusted) primeAudio() }
     // touchend/click cover mobile user activation; capture works inside nested dialogs.
@@ -150,12 +177,12 @@ function Shell() {
     events.forEach(type => document.addEventListener(type, unlock, true))
     return () => events.forEach(type => document.removeEventListener(type, unlock, true))
   }, [])
-  useEffect(() => { stopSound() }, [S.sound, S.soundMuted, S.soundVolume])
-  useEffect(()=>{ if(ready) useUI.getState().restoreRest() },[ready,S.active?.id])
+  useEffect(() => { stopSound() }, [sound, soundMuted, soundVolume])
+  useEffect(()=>{ if(ready) useUI.getState().restoreRest() },[ready,active?.id])
   const restEndsAt=useUI(s=>s.timer?.endsAt)
   useEffect(()=>{
-    if(ready) void syncWorkoutNotification(S.active,restEndsAt?{endsAt:restEndsAt}:null)
-  },[ready,S.active,restEndsAt,langV,S.accent,S.theme])
+    if(ready) void syncWorkoutNotification(active,restEndsAt?{endsAt:restEndsAt}:null)
+  },[ready,active,restEndsAt,langV,accent,theme])
   useEffect(()=>{
     if(!MOBILE || !ready)return
     const refresh=()=>{
@@ -253,7 +280,7 @@ function Shell() {
   // every tab/route change starts at the top of the page
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname,loc.search])
   // bound to the workout, not to the route — checking Stats mid-session keeps the screen on
-  useWakeLock(ready && !storageError && !!S.active && S.keepAwake !== false)
+  useWakeLock(ready && !storageError && !!active && keepAwake !== false)
 
   // A PWA cannot wake itself while it is fully closed. Run the weekly check on launch and
   // foreground instead. Google normally renews prior consent silently; if the browser cannot,
@@ -300,6 +327,7 @@ function Shell() {
         {/* Reset route errors/animation without restarting offline readiness. */}
         <div className="vfade">
         <ErrorBoundary resetKey={loc.pathname+loc.search} allowDiscardWorkout={loc.pathname==='/workout'}>
+          <Suspense fallback={<div className="narrow route-loading" aria-busy="true"><Icon name="dumbbell" size={28} /><span>{t('Loading…')}</span></div>}>
           {!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : (
             <>
             <ModuleDeck key={user?.id||'local-profile'}/>
@@ -321,6 +349,7 @@ function Shell() {
             </Routes>
             </>
           )}
+          </Suspense>
         </ErrorBoundary>
         </div>
       </div>

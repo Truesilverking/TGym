@@ -130,4 +130,15 @@ describe('LineChart hover state', () => {
     expect(container.querySelector('.ctip')).toBeTruthy()
     expect(container.querySelector('.cvl')).toBeTruthy()
   })
+
+  it('renders an optional trend overlay polyline without changing axes or points', () => {
+    const trend = [
+      { t: firstPoints[0].t, y: 80.5, d: firstPoints[0].d },
+      { t: firstPoints[1].t, y: 81.5, d: firstPoints[1].d },
+    ]
+    act(() => root.render(<LineChart points={firstPoints} trendPoints={trend} unit="kg" />))
+    const poly = container.querySelector('svg polyline.chart-trend')
+    expect(poly).toBeTruthy()
+    expect(poly.getAttribute('stroke-dasharray')).toBe('5 4')
+  })
 })

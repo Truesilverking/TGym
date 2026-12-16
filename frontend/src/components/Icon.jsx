@@ -122,6 +122,7 @@ const P = {
   warning: <><path d="M12 3.4 21.2 19.4H2.8Z" /><path d="M12 9.6v4.4" /><circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none" /></>,
   music: <><circle cx="8" cy="16.5" r="3.2" /><circle cx="18" cy="14.5" r="3.2" /><path d="M11.2 16.5V6.2l9.6-2v10.3M11.2 10.4l9.6-2" /></>,
   headphones: <><path d="M4 14.5v-2.5a8 8 0 0 1 16 0v2.5" /><rect x="3" y="14" width="4" height="6.5" rx="1.5" /><rect x="17" y="14" width="4" height="6.5" rx="1.5" /></>,
+  copy: <><rect x="9" y="9" width="11" height="11" rx="2.2" /><path d="M5 15H4.8A1.8 1.8 0 0 1 3 13.2V4.8A1.8 1.8 0 0 1 4.8 3h8.4A1.8 1.8 0 0 1 15 4.8V5" /></>,
 }
 
 // A few keys are aliases so call sites can say what they mean.

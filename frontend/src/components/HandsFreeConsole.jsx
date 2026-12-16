@@ -1,4 +1,3 @@
-import { launchSpotifree } from '../lib/spotifree-sync.js'
 import { useState, useEffect } from 'react'
 import Icon from './Icon.jsx'
 import { t, getLang } from '../lib/i18n.js'
@@ -46,8 +45,8 @@ export default function HandsFreeConsole({
       position: 'fixed',
       inset: 0,
       zIndex: 2000,
-      background: '#09090b',
-      color: '#fff',
+      background: 'var(--bg)',
+      color: 'var(--label)',
       display: 'flex',
       flexDirection: 'column',
       justifyContent: 'space-between',
@@ -72,7 +71,7 @@ export default function HandsFreeConsole({
             aria-pressed={voiceOn}
             style={{ color: voiceOn ? 'var(--acc)' : 'var(--label-3)', width: 48, height: 48 }}
           >
-            <Icon name={voiceOn ? 'bell' : 'bell'} />
+            <Icon name={voiceOn ? 'bell' : 'bellSlash'} />
           </button>
           <button
             className="iconbtn"
@@ -89,14 +88,14 @@ export default function HandsFreeConsole({
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, margin: '20px 0' }}>
         {/* Weight Console */}
         <div style={{
-          background: '#18181b',
+          background: 'var(--surface)',
           borderRadius: 20,
           padding: '20px 12px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          border: '1px solid #27272a',
+          border: '1px solid var(--panel-edge)',
         }}>
           <div style={{ fontSize: 13, color: 'var(--label-2)', textTransform: 'uppercase', fontWeight: 700 }}>
             {t('Load')} ({unit})
@@ -113,8 +112,8 @@ export default function HandsFreeConsole({
                 minHeight: 52,
                 borderRadius: 12,
                 border: 'none',
-                background: '#27272a',
-                color: '#fff',
+                background: 'var(--surface-2)',
+                color: 'var(--label)',
                 fontSize: 22,
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -130,8 +129,8 @@ export default function HandsFreeConsole({
                 minHeight: 52,
                 borderRadius: 12,
                 border: 'none',
-                background: '#27272a',
-                color: '#fff',
+                background: 'var(--surface-2)',
+                color: 'var(--label)',
                 fontSize: 22,
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -144,14 +143,14 @@ export default function HandsFreeConsole({
 
         {/* Reps Console */}
         <div style={{
-          background: '#18181b',
+          background: 'var(--surface)',
           borderRadius: 20,
           padding: '20px 12px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          border: '1px solid #27272a',
+          border: '1px solid var(--panel-edge)',
         }}>
           <div style={{ fontSize: 13, color: 'var(--label-2)', textTransform: 'uppercase', fontWeight: 700 }}>
             {t('Reps')}
@@ -168,8 +167,8 @@ export default function HandsFreeConsole({
                 minHeight: 52,
                 borderRadius: 12,
                 border: 'none',
-                background: '#27272a',
-                color: '#fff',
+                background: 'var(--surface-2)',
+                color: 'var(--label)',
                 fontSize: 22,
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -185,8 +184,8 @@ export default function HandsFreeConsole({
                 minHeight: 52,
                 borderRadius: 12,
                 border: 'none',
-                background: '#27272a',
-                color: '#fff',
+                background: 'var(--surface-2)',
+                color: 'var(--label)',
                 fontSize: 22,
                 fontWeight: 800,
                 cursor: 'pointer',

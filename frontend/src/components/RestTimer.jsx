@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useUI } from '../store/useUI.js'
 import { useStore } from '../store/useStore.js'
-import { t } from '../lib/i18n.js'
+import { useLang, t } from '../lib/i18n.js'
 import { Button } from './ui.jsx'
 
 const clock = sec => Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
@@ -11,10 +12,11 @@ const clock = sec => Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '
 // running rest — so the bar can never have to show both, and a work set gets its own colour
 // plus a "Done" that logs the time actually held.
 export default function RestTimer() {
-  const timer = useUI(s => s.timer)
-  const work = useUI(s => s.work)
-  useStore(s => s.S)
-  const { addRest, stopRest, finishWorkEarly, stopWork } = useUI()
+  const { timer, work, addRest, stopRest, finishWorkEarly, stopWork } = useUI(
+    useShallow(s => ({ timer: s.timer, work: s.work, addRest: s.addRest, stopRest: s.stopRest, finishWorkEarly: s.finishWorkEarly, stopWork: s.stopWork }))
+  )
+  useStore(useShallow(s => [s.S.exerciseNameMode, s.S.exerciseAliases]))
+  useLang()
   const on = work || timer
   // The bar is fixed above the tab bar and floats over whatever is beneath it — during a
   // rest that was the next set's row. Extra bottom padding lets the page scroll clear.

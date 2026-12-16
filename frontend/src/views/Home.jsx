@@ -1,6 +1,6 @@
 import { calendarDay } from '../lib/calendar-data.js'
 import { nextScheduledWorkout } from '../lib/consistency.js'
-import { nextDailyRoutine } from '../lib/daily-plan.js'
+import { nextDailyRoutine, loggedWorkouts, routineIds } from '../lib/daily-plan.js'
 import DailyPlan from '../components/DailyPlan.jsx'
 import { statisticsState, isUntracked } from '../lib/training-history.js'
 import TrainingHistory from '../components/TrainingHistory.jsx'
@@ -52,6 +52,9 @@ export default function Home() {
   const consistency = routineConsistency(S, 56, today)
   const consistencyPct = consistency.rate == null ? null : Math.round(consistency.rate * 100)
   const nutriCalsPct = Math.min(100, Math.round((dailyNutri.totals.calories / Math.max(1, dailyNutri.goals.calories)) * 100))
+  const thisWeekCount = loggedWorkouts(statsState).filter(w => weekKey(w.d) === weekKey(todayIso)).length
+  const plannedWeekCount = Object.values(S.week || {}).reduce((n, ids) => n + routineIds(ids).length, 0)
+  const weekPct = plannedWeekCount > 0 ? Math.min(100, Math.round((thisWeekCount / plannedWeekCount) * 100)) : (thisWeekCount > 0 ? 100 : 0)
 
   const weekDayState = (_date, iso) => {
     const eff = effectiveRoutineId(S, iso), ovr = S.dayPlan[iso] !== undefined, status = calendarDay(S,iso,today).status, done = status === 'completed'
@@ -75,7 +78,7 @@ export default function Home() {
 
     <TodayWeekCalendar data-tour="calendar" id="training-calendar" today={today} weekOffset={weekOffset} onWeekOffsetChange={setWeekOffset}
       onExpand={homeCalendarSheet} onDay={dayOverrideSheet} getDayState={weekDayState}>
-      <div className="today-row home-next-workout">
+      <div className={'today-row home-next-workout' + (S.active ? ' is-active' : '')}>
         {routine ? <button type="button" className="lrow-i today-row-icon highlighted" style={{ background: S.active ? 'var(--orange)' : 'var(--acc)' }} aria-label={t('Muscles trained')} title={t('Muscles trained')} onClick={() => routineMuscleSheet(routine.id)}><Icon name="info" /></button>
           : <span className={'lrow-i today-row-icon' + (S.active ? ' highlighted' : '')} style={{ background: S.active ? 'var(--orange)' : 'var(--surface-3)' }}><Icon name={S.active ? 'timer' : 'moon'} /></span>}
         <button type="button" className="today-row-main" onClick={onToday}>
@@ -114,12 +117,12 @@ export default function Home() {
         <dl><dt className="metric-label">{t('Completion')}</dt><dd className="metric-value">{consistencyPct ?? '–'}{consistencyPct != null && <small>%</small>}</dd></dl>
         <span className="nutri-meter" aria-hidden="true"><i style={{ width: (consistencyPct ?? 0) + '%' }} /></span>
       </a>
-      <button type="button" className="metric" onClick={() => bwSheet()} style={{ '--meter': 'var(--acc)' }} aria-label={bw ? undefined : t('Log weight')}>
-        <Icon name="scale" />
-        <span className="metric-value">{bw ? fmtWeight(bw.w) : '–'}{bw && <small>{S.unit}</small>}</span>
-        <span className="metric-label">{bw && delta ? <span style={{ color: bwDeltaColor(delta, bw.w) }}>{(delta > 0 ? '+' : '−') + fmtWeight(Math.abs(delta))} </span> : null}{t('Body Weight')}</span>
-      </button>
-      <a className="metric" href="#/nutrition" style={{ '--meter': 'var(--acc)' }}>
+      <a className="metric" href="#/history" style={{ '--meter': 'var(--blue)' }}>
+        <Icon name="dumbbell" />
+        <dl><dt className="metric-label">{plannedWeekCount > 0 ? t('of {0} this week', plannedWeekCount) : t('This week')}</dt><dd className="metric-value">{thisWeekCount}</dd></dl>
+        <span className="nutri-meter" aria-hidden="true"><i style={{ width: weekPct + '%' }} /></span>
+      </a>
+      <a className="metric" href="#/nutrition" style={{ '--meter': 'var(--orange)' }}>
         <Icon name="fork" />
         <dl><dt className="metric-label">{t('of {0} kcal', dailyNutri.goals.calories)}</dt><dd className="metric-value">{dailyNutri.totals.calories}<small>kcal</small></dd></dl>
         <span className="nutri-meter" aria-hidden="true"><i style={{ width: nutriCalsPct + '%' }} /></span>

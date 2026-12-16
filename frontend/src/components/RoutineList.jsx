@@ -10,7 +10,7 @@ import { orderedRoutines } from '../lib/routine-order.js'
 export const REORDER_HOLD_MS = 650
 const MOVE_TOLERANCE = 12
 
-export default function RoutineList({ S, onOpen, onDelete, onInfo, onReorder }) {
+export default function RoutineList({ S, onOpen, onDelete, onInfo, onReorder, onDuplicate }) {
  const rows=orderedRoutines(S), list=useRef(null), gesture=useRef(null), suppress=useRef(false), latest=useRef(null)
  const [drag,setDrag]=useState(null)
  latest.current={S,onDelete,onReorder}
@@ -75,6 +75,7 @@ export default function RoutineList({ S, onOpen, onDelete, onInfo, onReorder }) 
  <div className="routine-row-actions">
  <button type="button" className="iconbtn" disabled={index===0} aria-label={t('Move up')+' · '+r.name} title={t('Move up')} onClick={e=>{e.stopPropagation();shift(r.id,-1)}}><Icon name="arrowUp"/></button>
  <button type="button" className="iconbtn" disabled={index===rows.length-1} aria-label={t('Move down')+' · '+r.name} title={t('Move down')} onClick={e=>{e.stopPropagation();shift(r.id,1)}}><Icon name="arrowDown"/></button>
+ {onDuplicate && <button type="button" className="iconbtn" aria-label={t('Duplicate routine')+' · '+r.name} title={t('Duplicate routine')} onClick={e=>{e.stopPropagation();onDuplicate(r)}}><Icon name="copy"/></button>}
  <button type="button" className="iconbtn" aria-label={t('Muscles trained')} onClick={e=>{e.stopPropagation();onInfo(r.id)}}><Icon name="info"/></button>
  </div>
  </div>

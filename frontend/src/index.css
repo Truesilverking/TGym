@@ -1805,3 +1805,31 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,a:focus
   transition: width var(--t-fast) var(--ease-tactile);
 }
 
+.workout-exercise-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--label-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.workout-exercise-jump:active { transform: scale(.97); background: var(--surface-3); }
+.workout-exercise-jump .icn { font-size: 14px; color: var(--label-3); }
+.workout-jump-current { border-color: var(--acc-line); background: var(--acc-soft); }
+.route-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 28dvh;
+  color: var(--label-3);
+  font-size: 14px;
+}
+
+
