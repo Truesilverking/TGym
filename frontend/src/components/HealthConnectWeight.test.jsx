@@ -3,8 +3,9 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Capacitor } from '@capacitor/core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import HealthConnectWeight, { HealthConnectWeightAutoSync } from './HealthConnectWeight.jsx'
+import HealthConnectWeight, { AUTO_POLL_MS, HealthConnectWeightAutoSync } from './HealthConnectWeight.jsx'
 import { DEF, useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
 const mock = vi.hoisted(() => ({ status:vi.fn(),connect:vi.fn(),sync:vi.fn(),disconnect:vi.fn(),auto:vi.fn(),settings:vi.fn() }))
 vi.mock('../lib/health/health-connect-weight-connection.js', () => ({
   healthConnectWeightStatus:mock.status,connectHealthConnectWeight:mock.connect,syncHealthConnectWeight:mock.sync,
@@ -22,7 +23,7 @@ beforeEach(() => {
   mock.disconnect.mockImplementation(async()=>useStore.getState().update(S=>{S.healthConnectWeight.enabled=false}))
   host=document.createElement('div');document.body.append(host);root=createRoot(host)
 })
-afterEach(async()=>{await act(()=>root.unmount());host.remove();vi.restoreAllMocks();vi.useRealTimers()})
+afterEach(async()=>{await act(()=>root.unmount());host.remove();useUI.setState({toastMsg:''});vi.restoreAllMocks();vi.useRealTimers()})
 const render=()=>act(async()=>{root.render(<HealthConnectWeight/>);await Promise.resolve()})
 const button=label=>[...host.querySelectorAll('button')].find(node=>node.textContent===label)
 const click=label=>act(async()=>{button(label).click();await Promise.resolve()})
@@ -72,5 +73,39 @@ it('syncs on foreground only while the selected source and automatic preference 
   await act(()=>document.dispatchEvent(new Event('visibilitychange')));expect(mock.sync).toHaveBeenCalledOnce()
   await act(()=>useStore.getState().update(S=>{S.scaleWeightSource='withings'}));mock.sync.mockClear()
   await act(()=>{document.dispatchEvent(new Event('visibilitychange'));vi.advanceTimersByTime(15*60000)})
+  expect(mock.sync).not.toHaveBeenCalled()
+})
+it('polls every 15s while visible, syncs on focus, and toasts only when new or updated weights arrive',async()=>{
+  vi.useFakeTimers();vi.spyOn(document,'hidden','get').mockReturnValue(false)
+  useUI.setState({toastMsg:''})
+  await act(async()=>{
+    useStore.getState().update(S=>{S.scaleWeightSource='health-connect';S.healthConnectWeight={enabled:true,autoSync:true}})
+    root.render(<HealthConnectWeightAutoSync/>)
+    await Promise.resolve()
+  })
+  expect(mock.sync).toHaveBeenCalledWith({automatic:true})
+  expect(useUI.getState().toastMsg).toBe('Weight updated from Health Connect')
+
+  useUI.setState({toastMsg:''});mock.sync.mockClear()
+  mock.sync.mockResolvedValueOnce({added:0,updated:0,unchanged:3,readings:3})
+  await act(async()=>{window.dispatchEvent(new Event('focus'));await Promise.resolve()})
+  expect(mock.sync).toHaveBeenCalledOnce()
+  expect(useUI.getState().toastMsg).toBe('')
+
+  mock.sync.mockClear()
+  mock.sync.mockResolvedValueOnce({added:0,updated:1,unchanged:2,readings:3})
+  await act(async()=>{await vi.advanceTimersByTimeAsync(AUTO_POLL_MS)})
+  expect(mock.sync).toHaveBeenCalledOnce()
+  expect(useUI.getState().toastMsg).toBe('Weight updated from Health Connect')
+
+  useUI.setState({toastMsg:''});mock.sync.mockClear()
+  mock.sync.mockResolvedValueOnce(null)
+  await act(async()=>{await vi.advanceTimersByTimeAsync(AUTO_POLL_MS)})
+  expect(mock.sync).toHaveBeenCalledOnce()
+  expect(useUI.getState().toastMsg).toBe('')
+
+  await act(()=>useStore.getState().update(S=>{S.healthConnectWeight.autoSync=false}))
+  mock.sync.mockClear()
+  await act(async()=>{await vi.advanceTimersByTimeAsync(AUTO_POLL_MS)})
   expect(mock.sync).not.toHaveBeenCalled()
 })

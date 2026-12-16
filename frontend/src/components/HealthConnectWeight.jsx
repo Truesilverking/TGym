@@ -1,20 +1,43 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
+import { observeAppVisibility } from '../lib/app-visibility.js'
 import { healthConnectWeightStatus, connectHealthConnectWeight, setHealthConnectWeightAutoSync, syncHealthConnectWeight, disconnectHealthConnectWeight, openHealthConnectWeightSettings } from '../lib/health/health-connect-weight-connection.js'
 import { Button } from './ui.jsx'
 import './SmartScale.css'
+
+export const AUTO_POLL_MS = 15000
 
 export function HealthConnectWeightAutoSync() {
   const enabled = useStore(s => s.S.scaleWeightSource === 'health-connect' && s.S.healthConnectWeight?.enabled && s.S.healthConnectWeight?.autoSync)
   useEffect(() => {
     if (!enabled) return
-    const sync = () => { if (!document.hidden) syncHealthConnectWeight({ automatic: true }).catch(() => {}) }
+    let active = true, visible = !document.hidden
+    const sync = () => {
+      if (!active || !visible || document.hidden) return
+      Promise.resolve(syncHealthConnectWeight({ automatic: true })).then(result => {
+        if (active && result && (result.added > 0 || result.updated > 0)) {
+          useUI.getState().toast(t('Weight updated from Health Connect'))
+        }
+      }).catch(() => {})
+    }
     sync()
+    const stopVisibility = observeAppVisibility(next => {
+      visible = next
+      if (next) sync()
+    })
     document.addEventListener('visibilitychange', sync)
-    const timer = setInterval(sync, 15 * 60000)
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', sync) }
+    window.addEventListener('focus', sync)
+    const timer = setInterval(sync, AUTO_POLL_MS)
+    return () => {
+      active = false
+      clearInterval(timer)
+      stopVisibility()
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('focus', sync)
+    }
   }, [enabled])
   return null
 }
@@ -64,7 +87,7 @@ export default function HealthConnectWeight() {
           : <Button variant="primary" disabled={busy} onClick={() => run(async () => { const next = await connectHealthConnectWeight(); if (!next?.granted) throw Error('denied'); await sync() })}>{t('Allow weight access')}</Button>}
         <Button disabled={busy} onClick={() => run(openHealthConnectWeightSettings)}>{t('Manage permissions')}</Button>
       </div>
-      {connected && <label className="smart-scale-auto"><input type="checkbox" checked={Boolean(settings?.autoSync)} disabled={busy} onChange={e => { const enabled = e.target.checked; run(() => setHealthConnectWeightAutoSync(enabled)) }} />{t('Sync automatically on app open')}</label>}
+      {connected && <label className="smart-scale-auto"><input type="checkbox" checked={Boolean(settings?.autoSync)} disabled={busy} onChange={e => { const enabled = e.target.checked; run(() => setHealthConnectWeightAutoSync(enabled)) }} />{t('Sync automatically when new weights arrive')}</label>}
       {selected && settings?.enabled && !status.granted && <p className="small" role="status">{t('Weight access is not granted. Allow weight access again, or log your weight manually.')}</p>}
     </>}
     {settings?.lastSyncAt > 0 && <p className="small dim">{t('Last sync')}: {new Date(settings.lastSyncAt).toLocaleString()}</p>}

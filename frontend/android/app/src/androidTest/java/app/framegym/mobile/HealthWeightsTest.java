@@ -158,4 +158,20 @@ public class HealthWeightsTest {
         assertTrue(empty.complete().getBoolean("complete"));
         assertEquals(0, empty.complete().getJSONArray("records").length());
     }
+
+    @Test public void changeResultEncodesChangedFlag() throws Exception {
+        assertTrue(HealthWeightsPlugin.changeResult(true).getBoolean("changed"));
+        assertFalse(HealthWeightsPlugin.changeResult(false).getBoolean("changed"));
+    }
+
+    @Test public void hasUpsertedWeightDetectsWithingsChangesAndPagination() {
+        assumeTrue(Build.VERSION.SDK_INT >= 34);
+        assertFalse(HealthWeightsPlugin.hasUpsertedWeight(null, false));
+        assertFalse(HealthWeightsPlugin.hasUpsertedWeight(Collections.emptyList(), false));
+        WeightRecord other = record("other-1", "com.example.other", TO.minusSeconds(5), 80);
+        assertFalse(HealthWeightsPlugin.hasUpsertedWeight(Collections.singletonList(other), false));
+        WeightRecord withings = record("w-1", HealthWeightsPlugin.WITHINGS_PACKAGE, TO.minusSeconds(5), 80.5);
+        assertTrue(HealthWeightsPlugin.hasUpsertedWeight(Arrays.asList(other, withings), false));
+        assertTrue(HealthWeightsPlugin.hasUpsertedWeight(Collections.emptyList(), true));
+    }
 }

@@ -7,6 +7,13 @@ import android.health.connect.HealthConnectManager;
 import android.health.connect.ReadRecordsRequestUsingFilters;
 import android.health.connect.ReadRecordsResponse;
 import android.health.connect.TimeInstantRangeFilter;
+import android.health.connect.changelog.ChangeLogTokenRequest;
+import android.health.connect.changelog.ChangeLogTokenResponse;
+import android.health.connect.changelog.ChangeLogsRequest;
+import android.health.connect.changelog.ChangeLogsResponse;
+import android.health.connect.datatypes.DataOrigin;
+import android.health.connect.datatypes.Metadata;
+import android.health.connect.datatypes.Record;
 import android.health.connect.datatypes.WeightRecord;
 import android.os.Build;
 import android.os.OutcomeReceiver;
@@ -30,9 +37,11 @@ import java.util.Set;
 @CapacitorPlugin(name="HealthWeights", permissions={@Permission(alias="weight", strings={"android.permission.health.READ_WEIGHT"})})
 public class HealthWeightsPlugin extends Plugin {
     static final String READ_PERMISSION = "android.permission.health.READ_WEIGHT";
+    static final String WITHINGS_PACKAGE = "com.withings.wiscale2";
     static final int MAX_RECORDS = 5000;
     static final int MAX_PAGES = 20;
     static final int PAGE_SIZE = 500;
+    private volatile String changeToken = null;
 
     static JSObject accessStatus(int sdk, boolean serviceAvailable, boolean permissionGranted) {
         boolean available = sdk >= 34 && serviceAvailable;
@@ -42,6 +51,27 @@ public class HealthWeightsPlugin extends Plugin {
         return result;
     }
 
+    static JSObject changeResult(boolean changed) {
+        JSObject result = new JSObject();
+        result.put("changed", changed);
+        return result;
+    }
+
+    @RequiresApi(34) static boolean hasUpsertedWeight(List<? extends Record> upserted, boolean hasMorePages) {
+        if (hasMorePages) return true;
+        if (upserted == null) return false;
+        for (Record rec : upserted) {
+            if (rec instanceof WeightRecord) {
+                Metadata metadata = rec.getMetadata();
+                if (metadata != null && metadata.getDataOrigin() != null
+                        && WITHINGS_PACKAGE.equals(metadata.getDataOrigin().getPackageName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private boolean available() {
         return Build.VERSION.SDK_INT >= 34 && getContext().getSystemService(HealthConnectManager.class) != null;
     }
@@ -49,7 +79,9 @@ public class HealthWeightsPlugin extends Plugin {
         return available() && getContext().checkSelfPermission(READ_PERMISSION) == PackageManager.PERMISSION_GRANTED;
     }
     @PluginMethod public void status(PluginCall call) {
-        call.resolve(accessStatus(Build.VERSION.SDK_INT, available(), granted()));
+        boolean isGranted = granted();
+        if (!isGranted) changeToken = null;
+        call.resolve(accessStatus(Build.VERSION.SDK_INT, available(), isGranted));
     }
     @PluginMethod public void connect(PluginCall call) {
         if (!available()) { call.reject("Health Connect requires Android 14 or newer"); return; }
@@ -66,16 +98,84 @@ public class HealthWeightsPlugin extends Plugin {
             call.resolve();
         } catch (Exception ignored) { call.reject("Health permissions could not be opened"); }
     }
-    @PluginMethod public void readWeights(PluginCall call) {
-        if (!granted()) { call.reject("Weight permission is required"); return; }
+    @PluginMethod public void checkChanges(PluginCall call) {
+        if (!granted()) {
+            changeToken = null;
+            call.reject("Weight permission is required");
+            return;
+        }
+        String token = changeToken;
+        if (token == null || token.isEmpty()) {
+            call.resolve(changeResult(true));
+            return;
+        }
         if (Build.VERSION.SDK_INT >= 34) {
-            Instant to = Instant.now();
-            readPage(call, -1, new WeightBatch(to.minus(30, ChronoUnit.DAYS), to));
+            try {
+                ChangeLogsRequest request = new ChangeLogsRequest.Builder(token).setPageSize(100).build();
+                getContext().getSystemService(HealthConnectManager.class).getChangeLogs(request, getContext().getMainExecutor(),
+                    new OutcomeReceiver<ChangeLogsResponse, HealthConnectException>() {
+                        @Override public void onResult(ChangeLogsResponse response) {
+                            if (!granted()) {
+                                changeToken = null;
+                                call.reject("Weight permission was revoked");
+                                return;
+                            }
+                            boolean changed = hasUpsertedWeight(response.getUpsertedRecords(), response.hasMorePages());
+                            if (changed) {
+                                changeToken = null;
+                            } else {
+                                String nextToken = response.getNextChangesToken();
+                                changeToken = (nextToken != null && !nextToken.isEmpty()) ? nextToken : null;
+                            }
+                            call.resolve(changeResult(changed));
+                        }
+                        @Override public void onError(HealthConnectException ignored) {
+                            changeToken = null;
+                            call.resolve(changeResult(true));
+                        }
+                    });
+            } catch (Exception ignored) {
+                changeToken = null;
+                call.resolve(changeResult(true));
+            }
+        }
+    }
+    @PluginMethod public void readWeights(PluginCall call) {
+        if (!granted()) {
+            changeToken = null;
+            call.reject("Weight permission is required");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                ChangeLogTokenRequest tokenRequest = new ChangeLogTokenRequest.Builder()
+                    .addRecordType(WeightRecord.class)
+                    .addDataOriginFilter(new DataOrigin.Builder().setPackageName(WITHINGS_PACKAGE).build())
+                    .build();
+                getContext().getSystemService(HealthConnectManager.class).getChangeLogToken(tokenRequest, getContext().getMainExecutor(),
+                    new OutcomeReceiver<ChangeLogTokenResponse, HealthConnectException>() {
+                        @Override public void onResult(ChangeLogTokenResponse response) {
+                            String token = response != null ? response.getToken() : null;
+                            changeToken = (token != null && !token.isEmpty()) ? token : null;
+                            Instant to = Instant.now();
+                            readPage(call, -1, new WeightBatch(to.minus(30, ChronoUnit.DAYS), to));
+                        }
+                        @Override public void onError(HealthConnectException ignored) {
+                            changeToken = null;
+                            Instant to = Instant.now();
+                            readPage(call, -1, new WeightBatch(to.minus(30, ChronoUnit.DAYS), to));
+                        }
+                    });
+            } catch (Exception ignored) {
+                changeToken = null;
+                Instant to = Instant.now();
+                readPage(call, -1, new WeightBatch(to.minus(30, ChronoUnit.DAYS), to));
+            }
         }
     }
     @RequiresApi(34) private void readPage(PluginCall call, long token, WeightBatch batch) {
         try {
-            if (!granted()) { call.reject("Weight permission was revoked"); return; }
+            if (!granted()) { changeToken = null; call.reject("Weight permission was revoked"); return; }
             batch.startPage(token);
             var builder = new ReadRecordsRequestUsingFilters.Builder<>(WeightRecord.class)
                 .setTimeRangeFilter(new TimeInstantRangeFilter.Builder().setStartTime(batch.from).setEndTime(batch.to).build())
@@ -85,18 +185,19 @@ public class HealthWeightsPlugin extends Plugin {
                 new OutcomeReceiver<ReadRecordsResponse<WeightRecord>, HealthConnectException>() {
                     @Override public void onResult(ReadRecordsResponse<WeightRecord> response) {
                         try {
-                            if (!granted()) { call.reject("Weight permission was revoked"); return; }
+                            if (!granted()) { changeToken = null; call.reject("Weight permission was revoked"); return; }
                             long next = response.getNextPageToken();
                             batch.addPage(response.getRecords(), next);
                             if (next != -1) readPage(call, next, batch);
                             else call.resolve(batch.complete());
-                        } catch (Exception ignored) { call.reject("Health Connect weight response was incomplete"); }
+                        } catch (Exception ignored) { changeToken = null; call.reject("Health Connect weight response was incomplete"); }
                     }
                     @Override public void onError(HealthConnectException ignored) {
+                        changeToken = null;
                         call.reject("Health Connect could not read weight records");
                     }
                 });
-        } catch (Exception ignored) { call.reject("Health Connect weight response was incomplete or permission was revoked"); }
+        } catch (Exception ignored) { changeToken = null; call.reject("Health Connect weight response was incomplete or permission was revoked"); }
     }
 
     /** A bounded read is resolved only after its terminal page, never as partial success. */

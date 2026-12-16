@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mock = vi.hoisted(() => ({ platform: 'android', native: { status: vi.fn(), connect: vi.fn(), readWeights: vi.fn(), openSettings: vi.fn() }, store: null }))
+const mock = vi.hoisted(() => ({ platform: 'android', native: { status: vi.fn(), connect: vi.fn(), checkChanges: vi.fn(), readWeights: vi.fn(), openSettings: vi.fn() }, store: null }))
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => mock.platform }, registerPlugin: () => mock.native }))
 vi.mock('../../store/useStore.js', () => ({ useStore: { getState: () => mock.store } }))
 const now = Date.parse('2026-11-21T16:00:00Z'), time = now - 3600000
@@ -19,6 +19,7 @@ beforeEach(() => {
   mock.store = { S: enabled(), updateAtomic: vi.fn(async function (mutate) { const next = structuredClone(this.S); mutate(next); this.S = next }), flushPersistence: vi.fn().mockResolvedValue(undefined) }
   mock.native.status.mockResolvedValue({ available: true, granted: true })
   mock.native.connect.mockResolvedValue({ available: true, granted: true })
+  mock.native.checkChanges.mockResolvedValue({ changed: true })
   mock.native.readWeights.mockResolvedValue(reading()); mock.native.openSettings.mockResolvedValue(undefined)
 })
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks() })
@@ -69,15 +70,57 @@ describe('on-device Health Connect weight connection', () => {
     expect(mock.store.S.bodyweight[0]).toMatchObject({ w: 80, samples: [{ source: 'health-connect', origin: 'com.withings.wiscale2' }] })
     for (const key of ['workouts', 'routines', 'active']) expect(mock.store.S[key]).toEqual(before[key])
   })
-  it('honours automatic enablement/cooldown while allowing a manual retry', async () => {
+  it('honours automatic enablement and short 3s debounce without a 15-minute wait while allowing a manual retry', async () => {
     const api = await module(); mock.store.S.healthConnectWeight.lastSyncAt = now
     expect(await api.syncHealthConnectWeight({ automatic: true })).toBeNull(); expect(mock.native.readWeights).not.toHaveBeenCalled()
     expect((await api.syncHealthConnectWeight()).added).toBe(1)
+    mock.native.readWeights.mockClear()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect((await api.syncHealthConnectWeight({ automatic: true })).unchanged).toBe(1)
+    expect(mock.native.readWeights).toHaveBeenCalledOnce()
     mock.native.readWeights.mockClear(); await api.setHealthConnectWeightAutoSync(false)
     expect(await api.syncHealthConnectWeight({ automatic: true })).toBeNull(); expect(mock.native.readWeights).not.toHaveBeenCalled()
     await api.disconnectHealthConnectWeight()
     expect(await api.syncHealthConnectWeight({ automatic: true })).toBeNull()
     await expect(api.syncHealthConnectWeight()).rejects.toMatchObject({ code: 'health-weight-not-connected' })
+  })
+  it('skips reading and disk writes when checkChanges reports no changes, then imports once a new weight arrives', async () => {
+    const api = await module()
+    mock.native.checkChanges.mockResolvedValueOnce({ changed: false }).mockResolvedValueOnce({ changed: true })
+    expect(await api.syncHealthConnectWeight({ automatic: true })).toBeNull()
+    expect(mock.native.checkChanges).toHaveBeenCalledOnce()
+    expect(mock.native.readWeights).not.toHaveBeenCalled()
+    expect(mock.store.updateAtomic).not.toHaveBeenCalled()
+    expect(mock.store.flushPersistence).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await api.syncHealthConnectWeight({ automatic: true })).toEqual({ added: 1, updated: 0, unchanged: 0, readings: 1 })
+    expect(mock.native.checkChanges).toHaveBeenCalledTimes(2)
+    expect(mock.native.readWeights).toHaveBeenCalledOnce()
+    expect(mock.store.flushPersistence).toHaveBeenCalledOnce()
+  })
+  it('falls back to reading weights if checkChanges rejects or times out', async () => {
+    const api = await module()
+    mock.native.checkChanges.mockRejectedValueOnce(Error('expired-token'))
+    expect((await api.syncHealthConnectWeight({ automatic: true })).added).toBe(1)
+    expect(mock.native.readWeights).toHaveBeenCalledOnce()
+
+    mock.native.readWeights.mockClear()
+    await vi.advanceTimersByTimeAsync(3000)
+    mock.native.checkChanges.mockImplementationOnce(() => new Promise(() => {}))
+    const pending = api.syncHealthConnectWeight({ automatic: true })
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect((await pending).unchanged).toBe(1)
+    expect(mock.native.readWeights).toHaveBeenCalledOnce()
+  })
+  it('ignores checkChanges and debounce for manual sync and forced automatic sync', async () => {
+    const api = await module()
+    mock.store.S.healthConnectWeight.lastSyncAt = now
+    mock.native.checkChanges.mockResolvedValue({ changed: false })
+    expect((await api.syncHealthConnectWeight()).added).toBe(1)
+    expect((await api.syncHealthConnectWeight({ automatic: true, force: true })).unchanged).toBe(1)
+    expect(mock.native.checkChanges).not.toHaveBeenCalled()
+    expect(mock.native.readWeights).toHaveBeenCalledTimes(2)
   })
   it.each(['before', 'after'])('does not import if permission is revoked %s native reading', async phase => {
     const api = await module(), before = structuredClone(mock.store.S)

@@ -3,9 +3,9 @@ import { useStore } from '../../store/useStore.js'
 import { mergeHealthConnectWeightRecords } from './health-connect-weight-records.js'
 
 const Native = registerPlugin('HealthWeights')
-const PERIOD = 15 * 60000
+const AUTO_DEBOUNCE = 3000
 const generation = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`
-let syncing = null, epoch = 0
+let syncing = null, epoch = 0, lastAutoCheckAt = 0
 const error = code => Object.assign(new Error(code), { code })
 const selected = state => state.scaleWeightSource === 'health-connect' && state.healthConnectWeight?.enabled === true
 const bounded = (promise, milliseconds, code) => {
@@ -28,6 +28,7 @@ export async function connectHealthConnectWeight() {
   const sameSelection = state => state.scaleWeightSource === source &&
     state.healthConnectWeight?.generation === previousGeneration
   const requestEpoch = ++epoch
+  lastAutoCheckAt = 0
   const status = await Native.connect()
   if (status?.available !== true || status.granted !== true) throw error(status?.available === true ? 'health-weight-permission' : 'health-weight-unavailable')
   if (requestEpoch !== epoch || !sameSelection(useStore.getState().S)) throw error('health-weight-connection-changed')
@@ -42,6 +43,7 @@ export async function connectHealthConnectWeight() {
 }
 export async function setHealthConnectWeightAutoSync(enabled) {
   epoch++
+  lastAutoCheckAt = 0
   await useStore.getState().updateAtomic(state => {
     if (!selected(state)) throw error('health-weight-not-connected')
     state.healthConnectWeight = { ...state.healthConnectWeight, autoSync: Boolean(enabled), generation: generation() }
@@ -50,6 +52,7 @@ export async function setHealthConnectWeightAutoSync(enabled) {
 }
 export async function disconnectHealthConnectWeight() {
   epoch++
+  lastAutoCheckAt = 0
   await useStore.getState().updateAtomic(state => {
     state.healthConnectWeight = { ...state.healthConnectWeight, enabled: false, autoSync: false, generation: generation() }
   })
@@ -59,7 +62,7 @@ export async function openHealthConnectWeightSettings() {
   if (Capacitor.getPlatform() !== 'android') throw error('health-weight-unavailable')
   return Native.openSettings()
 }
-export function syncHealthConnectWeight({ automatic = false } = {}) {
+export function syncHealthConnectWeight({ automatic = false, force = false } = {}) {
   if (syncing) return syncing
   const operation = async () => {
     const snapshot = useStore.getState().S, settings = { ...snapshot.healthConnectWeight }
@@ -67,7 +70,8 @@ export function syncHealthConnectWeight({ automatic = false } = {}) {
       if (automatic) return null
       throw error('health-weight-not-connected')
     }
-    if (automatic && (!settings.autoSync || Date.now() - (settings.lastSyncAt || 0) < PERIOD)) return null
+    if (automatic && !settings.autoSync) return null
+    if (automatic && !force && Date.now() - Math.max(lastAutoCheckAt, settings.lastSyncAt || 0) < AUTO_DEBOUNCE) return null
     const requestEpoch = epoch
     const unchanged = state => requestEpoch === epoch && selected(state) &&
       state.healthConnectWeight.generation === settings.generation && state.healthConnectWeight.lastSyncAt === settings.lastSyncAt &&
@@ -75,6 +79,14 @@ export function syncHealthConnectWeight({ automatic = false } = {}) {
     const status = await healthConnectWeightStatus()
     if (!status.available || !status.granted) throw error(status.available ? 'health-weight-permission' : 'health-weight-unavailable')
     if (!unchanged(useStore.getState().S)) throw error('health-weight-connection-changed')
+    if (automatic && !force && typeof Native.checkChanges === 'function') {
+      const probe = await bounded(Native.checkChanges(), 5000, 'health-weight-changes-timeout').catch(() => ({ changed: true }))
+      if (!unchanged(useStore.getState().S)) throw error('health-weight-connection-changed')
+      if (probe?.changed === false) {
+        lastAutoCheckAt = Date.now()
+        return null
+      }
+    }
     const data = await bounded(Native.readWeights(), 15000, 'health-weight-read-timeout')
     const refreshed = await healthConnectWeightStatus()
     if (!refreshed.available || !refreshed.granted) throw error('health-weight-permission')
@@ -86,6 +98,7 @@ export function syncHealthConnectWeight({ automatic = false } = {}) {
       state.healthConnectWeight = { ...state.healthConnectWeight, lastSyncAt: Date.now() }
     }, true, !automatic)
     await useStore.getState().flushPersistence()
+    lastAutoCheckAt = Date.now()
     return result
   }
   syncing = operation().finally(() => { syncing = null })

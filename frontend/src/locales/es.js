@@ -44,6 +44,8 @@ export default {
   "Connect server": "Conectar servidor",
   "Forget server": "Olvidar servidor",
   "Sync automatically on app open": "Sincronizar automáticamente al abrir la app",
+  "Sync automatically when new weights arrive": "Sincronizar automáticamente cuando haya un peso nuevo",
+  "Weight updated from Health Connect": "Peso actualizado desde Health Connect",
   "Create pairing code": "Crear código de emparejamiento",
   "Use this code within 5 minutes to connect another device to this server.": "Usa este código durante los próximos 5 minutos para conectar otro dispositivo a este servidor.",
   "Background": "Fondo",
