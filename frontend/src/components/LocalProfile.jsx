@@ -110,3 +110,18 @@ export default function LocalProfile({ close }) {
 }
 
 export const openLocalProfile = () => useUI.getState().openSheet(close => <LocalProfile close={close} />)
+
+// Settings entry for the profile. With a saved photo the thumbnail opens the viewer
+// and the rest of the row still opens the profile editor (two sibling buttons, never nested).
+export function ProfileRow({ name, photo, subtitle }) {
+  if (!photo) return <Row icon="personCircle" iconTint="var(--acc)" title={name} subtitle={subtitle} accessory="chevron" onClick={openLocalProfile} />
+  return (
+    <div className="lrow profile-row-photo">
+      <button type="button" className="profile-row-avatar" aria-label={t('View photo')} onClick={() => openPhotoViewer(photo, name)}><img src={photo} alt="" /></button>
+      <button type="button" className="profile-row-main tap" onClick={openLocalProfile}>
+        <span className="lrow-m"><span className="lrow-t">{name}</span>{subtitle && <span className="lrow-s">{subtitle}</span>}</span>
+        <Icon name="chevronRight" className="lrow-c" />
+      </button>
+    </div>
+  )
+}

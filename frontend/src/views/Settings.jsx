@@ -31,7 +31,7 @@ import { ReminderStatus } from '../components/ReminderPanel.jsx'
 import MeasurementReminders from '../components/MeasurementReminders.jsx'
 import WorkoutReminderSettings from '../components/WorkoutReminderSettings.jsx'
 import DeloadSettings from '../components/DeloadSettings.jsx'
-import { openLocalProfile } from '../components/LocalProfile.jsx'
+import { ProfileRow } from '../components/LocalProfile.jsx'
 
 function BackupSheet({ onExport, onImport }) {
   const autoBackup = useStore(s => !!s.S.autoBackup)
@@ -214,7 +214,7 @@ export default function Settings() {
       <div style={{ flex: 1, minWidth: 0, marginLeft: 10 }}><h1>{t('Settings')}</h1></div>
     </div>
 
-    <div data-tour="profile"><Section title={t('Profile')}><Row icon="personCircle" iconTint="var(--acc)" title={S.profile?.name || user?.name || t('Profile')} subtitle={t('Name, photo and personal data')} accessory="chevron" onClick={openLocalProfile} /></Section></div>
+    <div data-tour="profile"><Section title={t('Profile')}><ProfileRow name={S.profile?.name || user?.name || t('Profile')} photo={S.profile?.photo || ''} subtitle={t('Name, photo and personal data')} /></Section></div>
     {/* ---------- account (demo and mobile builds have nothing to sign in to) ---------- */}
     {!(MOBILE || STANDALONE) && <Section title={DEMO ? t('Demo') : t('Account')}>
       {DEMO ? <>
