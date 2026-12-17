@@ -141,4 +141,18 @@ describe('LineChart hover state', () => {
     expect(poly).toBeTruthy()
     expect(poly.getAttribute('stroke-dasharray')).toBe('5 4')
   })
+
+  it('omits area polygon for single-point charts and keeps top goal label unclipped', () => {
+    act(() => root.render(<LineChart points={[firstPoints[0]]} unit="kg" />))
+    expect(container.querySelector('svg polygon')).toBeNull()
+
+    act(() => root.render(<LineChart points={firstPoints} unit="kg" goal={90} />))
+    const polygon = container.querySelector('svg polygon')
+    expect(polygon).toBeTruthy()
+    // Multi-point area starts at first point X (40), not left edge
+    expect(polygon.getAttribute('points').startsWith('40.0,')).toBe(true)
+    const goalText = [...container.querySelectorAll('svg text')].find(t => t.textContent === '90')
+    expect(goalText).toBeTruthy()
+    expect(Number(goalText.getAttribute('y'))).toBeGreaterThanOrEqual(14)
+  })
 })

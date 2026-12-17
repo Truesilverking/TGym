@@ -22,7 +22,6 @@
 @media(min-width:740px){
   .stats-section-layout{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
   .stats-section-layout>[data-stats-section]{grid-column:1 / -1}
-  .stats-section-layout>[data-stats-section="bodyweight"],.stats-section-layout>[data-stats-section="measurements"],.stats-section-layout>[data-stats-section="bmi"]{grid-column:auto}
 }
 @media(min-width:1000px) and (hover:hover){.stats-view-control{right:max(var(--sar),calc((100vw - 1080px) / 2))}}
 /* Let the shared sheet own the entire available height. Only the options list
@@ -43,5 +42,3 @@
 .stats-control-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .measurement-history{flex:1;min-width:0;overflow-wrap:anywhere}
 .measurement-history summary{cursor:pointer;font-weight:600;font-size:14px}
-.bw-trend-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
-.bw-trend-swatch{width:16px;height:0;border-top:2px dashed var(--orange);flex:none}

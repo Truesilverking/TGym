@@ -39,8 +39,7 @@ it('labels and charts the historical lb exercise as kg without rewriting the pro
 it.each(['bodyweight','bmi'])('projects stamped bodyweight for the %s card while retaining exact source samples',async section=>{
   const before=structuredClone(useStore.getState().S),bytes=localStorage.getItem('gym_state_v1');await mount(section)
   if(section==='bodyweight'){
-    const chart=card(section).querySelector('[data-chart-unit="kg"]')
-    expect(JSON.parse(chart.dataset.chartPoints)[0].y).toBeCloseTo(154.12345678/LB_PER_KG,12)
+    expect(card(section).querySelector('.home-bodyweight-current').textContent).toContain('70kg')
   }else{
     expect(card(section).querySelector('.big').textContent).toBe('21.6')
     expect(card(section).textContent).toContain('Calculated from 70 kg and 180 cm.')

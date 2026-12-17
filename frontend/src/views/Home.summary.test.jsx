@@ -56,6 +56,6 @@ it('replaces duplicate body weight summary tile with weekly sessions and highlig
   expect(grid).toBeTruthy()
   expect(grid.textContent).toContain('of 3 this week')
   expect(grid.textContent).not.toContain('Body Weight')
-  expect(host.querySelector('.home-bodyweight-card').textContent).toContain('80kg')
+  expect(host.querySelector('.bodyweight-chart-card').textContent).toContain('80kg')
   expect(host.querySelector('.today-row.home-next-workout.is-active')).toBeTruthy()
 })

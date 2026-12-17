@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { fmtNum, fmtWeight, fmtDate, MONTHS, isoOf } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 
@@ -16,6 +16,8 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
   const svgRef = useRef(null)
   const wrapRef = useRef(null)
   const tipRef = useRef(null)
+  const rawId = useId()
+  const gid = 'lc-' + rawId.replace(/[^a-zA-Z0-9_-]/g, '')
   const [hover, setHover] = useState(null)   // { x, y, iso, v }
 
   // A new dataset has different coordinates and meaning, so never carry the previous
@@ -45,7 +47,7 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
 
   if (!points || points.length === 0) return <div className="empty small">{t('No data yet')}</div>
   const H = h
-  const P = { l: axes ? 34 : 8, r: 12, t: 10, b: axes ? 22 : 8 }
+  const P = { l: axes ? 40 : 8, r: 14, t: 14, b: axes ? 24 : 8 }
   const single = points.length === 1
   const pts = single ? [points[0], points[0]] : points
   const ys = pts.map(p => p.y)
@@ -93,9 +95,10 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
     ticks.forEach((tk, i) => {
       if (i % every) return
       const x = X(tk.t)
+      const anchor = tk.anchor || (x < P.l + 22 ? 'start' : x > W - P.r - 22 ? 'end' : 'middle')
       gridlines.push(<g key={'x' + i}>
         <line x1={x} y1={P.t} x2={x} y2={H - P.b} stroke="var(--sep-op)" strokeWidth="1" strokeDasharray="2 4" />
-        <text x={x} y={H - 7} textAnchor={tk.anchor || 'middle'} fontSize="9.5" fill="var(--label-2)">{tk.txt}</text>
+        <text x={x} y={H - 7} textAnchor={anchor} fontSize="9.5" fill="var(--label-2)">{tk.txt}</text>
       </g>)
     })
   }
@@ -105,7 +108,8 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
     ? trendPoints.map(p => X(p.t).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ')
     : null
   const last = pts[pts.length - 1]
-  const gid = 'g' + Math.round(t0 % 1e7) + '_' + H
+  const goalY = goal != null && isFinite(goal) ? Y(goal) : null
+  const goalLabelY = goalY != null ? (goalY < P.t + 14 ? goalY + 12 : goalY - 5) : null
   const hoverSource = single ? [points[0]] : points
   const hoverDates = hoverSource.map(p => p.d || isoOf(new Date(p.t)))
   const showYear = new Set(hoverDates.map(iso => new Date(iso + 'T12:00:00').getFullYear())).size > 1
@@ -128,17 +132,17 @@ export default function LineChart({ points, h = 150, unit = '', color = 'var(--a
       onMouseMove={onMove} onMouseDown={onMove}
       onMouseLeave={() => setHover(null)}
       onTouchStart={onMove} onTouchMove={onMove}>
-      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ aspectRatio: `${W}/${H}` }}>
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" style={{ aspectRatio: `${W}/${H}` }}>
         <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={color} stopOpacity=".28" />
           <stop offset="1" stopColor={color} stopOpacity="0" />
         </linearGradient></defs>
         {gridlines}
-        {goal != null && isFinite(goal) && <>
-          <line x1={P.l} y1={Y(goal)} x2={W - P.r} y2={Y(goal)} stroke="var(--yellow)" strokeWidth="1.6" strokeDasharray="7 4" />
-          <text x={W - P.r - 2} y={Y(goal) - 5} textAnchor="end" fontSize="9.5" fontWeight="700" fill="var(--yellow)">{formatNumber(goal)}</text>
+        {goalY != null && <>
+          <line x1={P.l} y1={goalY} x2={W - P.r} y2={goalY} stroke="var(--yellow)" strokeWidth="1.6" strokeDasharray="7 4" />
+          <text x={W - P.r - 2} y={goalLabelY} textAnchor="end" fontSize="9.5" fontWeight="700" fill="var(--yellow)">{formatNumber(goal)}</text>
         </>}
-        <polygon points={`${P.l},${H - P.b} ${poly} ${X(last.t).toFixed(1)},${H - P.b}`} fill={`url(#${gid})`} />
+        {!single && <polygon points={`${X(pts[0].t).toFixed(1)},${H - P.b} ${poly} ${X(last.t).toFixed(1)},${H - P.b}`} fill={`url(#${gid})`} />}
         <polyline points={poly} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         {trendPoly && <polyline className="chart-trend" points={trendPoly} fill="none" stroke={trendColor} strokeWidth="1.8" strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" opacity="0.9" />}
         {marked && pts.map((p, i) => (p.m == null ? null :

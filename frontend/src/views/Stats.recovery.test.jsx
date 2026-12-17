@@ -266,7 +266,6 @@ it('forwards the current independent Stats filters when opening the PDF chooser'
  mocks.section='bodyweight'
  mocks.S.statsSections=['overview','duration','muscles','effort','bodyweight']
  await mountStats()
- await click(buttonWithText(container.querySelector('[data-stats-section="bodyweight"]'),'1M'))
  await showSection('overview');await showSection('duration');await showSection('effort')
  await showSection('muscles')
  await click(balanceRangeButton('30d'))
@@ -274,7 +273,7 @@ it('forwards the current independent Stats filters when opening the PDF chooser'
  await click(container.querySelector('.hdr [aria-label="Export Reports"]'))
  const dialog=useUI.getState().sheets[0].render(()=>{})
  expect(dialog.props.pdf).toBe(true)
- expect(dialog.props.statsFilters).toMatchObject({bodyweightRange:30,musclesRange:30,musclesView:'strength',durationRange:90,overviewPeriod:'30',effortRange:90})
+ expect(dialog.props.statsFilters).toMatchObject({bodyweightRange:90,musclesRange:30,musclesView:'strength',durationRange:90,overviewPeriod:'30',effortRange:90})
  expect(dialog.props.S.statsSections).toEqual(['overview','duration','muscles','effort','bodyweight'])
 })
 

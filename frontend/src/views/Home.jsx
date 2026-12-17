@@ -14,10 +14,12 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { effectiveRoutineId, setsDoneActive, effortValue } from '../lib/history.js'
-import { fmtWeight, fmtDate, isoOf, weekKey } from '../lib/format.js'
+import { fmtDate, isoOf, weekKey } from '../lib/format.js'
 import { useLocalNow } from '../lib/use-local-now.js'
 import { t, dateLocale } from '../lib/i18n.js'
-import { bwSheet, goalSheet, dayOverrideSheet, startFlow, guidedPlansSheet, bwDeltaColor, streakDetailSheet, sessionTimingSheet, homeCalendarSheet } from '../sheets.jsx'
+import { dayOverrideSheet, startFlow, guidedPlansSheet, streakDetailSheet, sessionTimingSheet, homeCalendarSheet } from '../sheets.jsx'
+import BodyWeightChartCard from '../components/BodyWeightChartCard.jsx'
+import { statsWeightView } from '../lib/stats-weight-view.js'
 import { routineMuscleSheet } from '../components/RoutineMusclePreview.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button } from '../components/ui.jsx'
@@ -41,10 +43,7 @@ export default function Home() {
   const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1)
   const nextLabel = S.active ? t('Today') : nextDate === todayIso ? t('Today') : nextDate === isoOf(tomorrow) ? t('Tomorrow') : nextDate ? fmtDate(nextDate, true) : t('Next workout')
   const todayOvr = nextDate && S.dayPlan[nextDate] !== undefined
-  const weightRows = [...statsState.bodyweight].sort((a,b)=>String(a.d).localeCompare(String(b.d)) || (Number(a.t)||0)-(Number(b.t)||0))
-  const bw = weightRows.at(-1)
-  const prevBW = weightRows.at(-2)
-  const delta = bw && prevBW ? bw.w - prevBW.w : null
+  const weightState = statsWeightView(statsState)
   const streak = trainingStreak(S,today)
   const deload = deloadStatus(S,todayIso)
   const paused = isTrainingPaused(S,todayIso)
@@ -129,36 +128,7 @@ export default function Home() {
       </a>
     </div>
 
-    <section className="card home-bodyweight-card" id="training-bodyweight" aria-labelledby="home-bodyweight-title">
-      <div className="home-bodyweight-heading">
-        <div className="home-bodyweight-heading-copy">
-          <h2 id="home-bodyweight-title" className="body-weight-title">{t('Body Weight')}</h2>
-        </div>
-        <Button size="sm" className="home-bodyweight-log" icon="plus" aria-label={t('Log body weight')} onClick={() => bwSheet()}>{t('Log')}</Button>
-      </div>
-      <div className="home-bodyweight-summary">
-        <div className="home-bodyweight-current">
-          <span className="home-bodyweight-metric">
-            <span className="home-bodyweight-label">{t('Current')}</span>
-            <span className="home-bodyweight-value"><b>{bw ? fmtWeight(bw.w) : '—'}</b>{bw && <span>{S.unit}</span>}</span>
-          </span>
-        </div>
-        <div className="home-bodyweight-target">
-          <Button className="home-bodyweight-goal" aria-label={t('Target weight')} onClick={goalSheet}>
-            <span className="home-bodyweight-metric">
-              <span className="home-bodyweight-label"><Icon name="target" />{t('Target weight')}</span>
-              <span className={'home-bodyweight-value' + (S.targetW ? ' has-goal' : '')}><b>{S.targetW ? fmtWeight(S.targetW) : t('Goal')}</b>{!!S.targetW && <span>{S.unit}</span>}</span>
-            </span>
-          </Button>
-        </div>
-      </div>
-      {bw && !!delta && <span className="home-bodyweight-change" style={{ color: bwDeltaColor(delta, bw.w) }}>
-          <Icon name={delta > 0 ? 'arrowUp' : 'arrowDown'} />
-          <span>{t('Since previous: {0}', fmtWeight(Math.abs(delta)) + ' ' + S.unit)}</span>
-        </span>}
-      {!bw && <p className="muted small home-bodyweight-empty">{t("No entries yet — log your weight to start the curve. TGym asks once per day when a reading is missing.")}</p>}
-      {bw && <footer className="home-bodyweight-footer"><time className="home-bodyweight-last" dateTime={bw.d}>{fmtDate(bw.d, false)}</time></footer>}
-    </section>
+    <BodyWeightChartCard id="training-bodyweight" S={weightState} now={today.getTime()} />
 
     <div id="training-consistency"><ConsistencyCard S={S} now={today} onTimes={sessionTimingSheet} onExport={() => useUI.getState().openSheet(close => <CalendarExport S={S} anchor={today} close={close} reportType="consistency" />)} /></div>
 
