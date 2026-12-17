@@ -1,0 +1,108 @@
+.bodyweight-chart-card .bw-card-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.bodyweight-chart-card .bw-card-head .body-weight-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bodyweight-chart-card .bw-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.bodyweight-chart-card .bw-card-actions .btn {
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+.bodyweight-chart-card .bw-card-kpi {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.bodyweight-chart-card .bw-card-current {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.bodyweight-chart-card .bw-card-value {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(36px, 9vw, 44px);
+  line-height: 0.95;
+  letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.bodyweight-chart-card .bw-card-unit {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.bodyweight-chart-card .bw-card-date {
+  margin-left: 4px;
+  font-size: 13px;
+  color: var(--label-3);
+}
+
+.bodyweight-chart-card .bw-card-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.bodyweight-chart-card .bw-card-delta > .icn {
+  font-size: 13px;
+  flex: none;
+}
+
+.bodyweight-chart-card .bw-card-range {
+  margin-bottom: 10px;
+}
+
+.bodyweight-chart-card .bw-chart-frame {
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--sep-op);
+  padding: 10px 8px 6px;
+}
+
+.bodyweight-chart-card .bw-card-empty {
+  margin: 4px 0 0;
+}
+
+@media (max-width: 360px) {
+  .bodyweight-chart-card .bw-card-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .bodyweight-chart-card .bw-card-actions {
+    justify-content: flex-start;
+  }
+}
