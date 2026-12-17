@@ -165,25 +165,25 @@ describe('Home Body Weight chart card (redesigned and moved to Home)', () => {
   }
   const chartCard = () => host.querySelector('.bodyweight-chart-card')
 
-  it('renders the redesigned chart card with KPI, range tabs, 7-day trend, and Goal/Log actions', async () => {
+  it('renders the redesigned chart card without trend line or zero-delta pill, and omits Consistency', async () => {
     S.bodyweight = [
       { d: '2026-10-01', w: 82 },
-      { d: '2026-10-08', w: 81.5 },
-      { d: '2026-10-15', w: 81 },
-      { d: '2026-10-21', w: 80.5 },
+      { d: '2026-10-15', w: 80.2 },
+      { d: '2026-10-21', w: 80.4 },
     ]
     const before = structuredClone(S)
     await mountHome()
     const c = chartCard()
     expect(c).toBeTruthy()
     expect(host.querySelector('.home-bodyweight-card')).toBeNull()
-    expect(c.querySelector('.bw-card-value').textContent).toBe('81')
+    expect(host.querySelector('.consistency-card')).toBeNull()
+    expect(c.querySelector('.bw-card-value').textContent).toBe('80')
     expect(c.querySelector('.bw-card-unit').textContent).toBe('kg')
     expect(c.querySelector('.bw-card-date').dateTime).toBe('2026-10-21')
+    expect(c.querySelector('.bw-card-delta')).toBeNull()
     expect(c.querySelector('.bw-chart-frame svg')).toBeTruthy()
-    expect(c.querySelector('.bw-chart-frame svg polyline.chart-trend')).toBeTruthy()
-    expect(c.querySelector('.bw-trend-row').textContent).toContain('7-day trend')
-    expect(c.querySelector('.bw-trend-row').textContent).toContain('/wk')
+    expect(c.querySelector('svg polyline.chart-trend')).toBeNull()
+    expect(c.querySelector('.bw-trend-row')).toBeNull()
 
     await act(() => c.querySelector('.bw-card-log').click())
     await act(() => c.querySelector('.bw-card-goal').click())
@@ -204,11 +204,11 @@ describe('Home Body Weight chart card (redesigned and moved to Home)', () => {
     const c = chartCard()
     expect(c.querySelector('.bw-card-value').textContent).toBe('80')
     expect(c.querySelector('.bw-card-date').dateTime).toBe('2026-10-15')
-    // 3M default excludes March point -> only 1 point in window -> no trend polyline
-    expect(c.querySelector('svg polyline.chart-trend')).toBeNull()
+    expect(c.querySelector('svg polygon')).toBeNull()
     const allBtn = [...c.querySelectorAll('.bw-card-range button')].find(b => b.textContent === 'All')
     await act(() => allBtn.click())
-    expect(c.querySelector('svg polyline.chart-trend')).toBeTruthy()
+    expect(c.querySelector('svg polygon')).toBeTruthy()
+    expect(c.querySelector('svg polyline.chart-trend')).toBeNull()
     expect(useStore.getState().S.bodyweight).toEqual(before)
 
     S.bodyweight = []

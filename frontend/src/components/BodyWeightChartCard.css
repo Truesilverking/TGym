@@ -96,34 +96,6 @@
   margin: 4px 0 0;
 }
 
-.bodyweight-chart-card .bw-trend-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-}
-
-.bodyweight-chart-card .bw-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.bodyweight-chart-card .bw-weight-swatch {
-  width: 14px;
-  height: 0;
-  border-top: 2.5px solid var(--acc);
-  flex: none;
-}
-
-.bodyweight-chart-card .bw-trend-swatch {
-  width: 14px;
-  height: 0;
-  border-top: 2px dashed var(--orange);
-  flex: none;
-}
-
 @media (max-width: 360px) {
   .bodyweight-chart-card .bw-card-head {
     grid-template-columns: minmax(0, 1fr);

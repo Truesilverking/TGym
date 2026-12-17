@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
-import { fmtDate, fmtNum, fmtWeight } from '../lib/format.js'
+import { fmtDate, fmtWeight } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
-import { weeklyWeightRate, weightMovingAverage } from '../lib/weight-trend.js'
 import { bwDeltaColor, bwSheet, goalSheet } from '../sheets.jsx'
 import Icon from './Icon.jsx'
 import LineChart from './LineChart.jsx'
@@ -35,6 +34,7 @@ export default function BodyWeightChartCard({
   const latest = allRows.at(-1) || null
   const prev = allRows.at(-2) || null
   const delta = latest && prev ? latest.w - prev.w : null
+  const shownDelta = delta != null ? Math.round(Math.abs(delta)) : 0
 
   const bwPts = useMemo(
     () => allRows
@@ -42,8 +42,6 @@ export default function BodyWeightChartCard({
       .filter(p => Number.isFinite(p.t) && (range === 0 || p.t > now - range * DAY_MS)),
     [allRows, range, now],
   )
-  const bwTrendPts = useMemo(() => weightMovingAverage(bwPts, 7), [bwPts])
-  const bwRate = useMemo(() => weeklyWeightRate(bwPts), [bwPts])
 
   return (
     <section className="card bodyweight-chart-card" id={id} aria-labelledby={titleId}>
@@ -73,7 +71,7 @@ export default function BodyWeightChartCard({
             <span className="bw-card-unit">{S.unit}</span>
             {latest.d && <time className="bw-card-date" dateTime={latest.d}>{fmtDate(latest.d, false)}</time>}
           </div>
-          {!!delta && (
+          {shownDelta > 0 && (
             <span className="bw-card-delta" style={{ color: bwDeltaColor(delta, latest.w) }}>
               <Icon name={delta > 0 ? 'arrowUp' : 'arrowDown'} />
               <span>{fmtWeight(Math.abs(delta)) + ' ' + S.unit}</span>
@@ -97,26 +95,9 @@ export default function BodyWeightChartCard({
           />
           <div className="bw-chart-frame">
             <div className="chart">
-              <LineChart points={bwPts} trendPoints={bwTrendPts} h={172} unit={S.unit} goal={S.targetW} />
+              <LineChart points={bwPts} h={172} unit={S.unit} goal={S.targetW} />
             </div>
           </div>
-          {bwTrendPts.length >= 2 && (
-            <div className="bw-trend-row small dim">
-              <span className="bw-legend-item">
-                <span className="bw-weight-swatch" aria-hidden="true" />
-                <span>{t('Weight')}</span>
-              </span>
-              <span className="bw-legend-item">
-                <span className="bw-trend-swatch" aria-hidden="true" />
-                <span>{t('7-day trend')}</span>
-              </span>
-              {bwRate != null && (
-                <span style={{ color: bwDeltaColor(bwRate, latest?.w || 0), fontWeight: 600 }}>
-                  · {(bwRate > 0 ? '+' : bwRate < 0 ? '−' : '') + fmtNum(Math.abs(bwRate)) + ' ' + S.unit + '/' + t('wk')}
-                </span>
-              )}
-            </div>
-          )}
         </>
       ) : (
         <p className="muted small bw-card-empty">

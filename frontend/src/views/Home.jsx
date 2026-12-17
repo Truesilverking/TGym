@@ -6,9 +6,6 @@ import { statisticsState, isUntracked } from '../lib/training-history.js'
 import TrainingHistory from '../components/TrainingHistory.jsx'
 import { TrainingPauseAction } from '../components/TrainingPauseCard.jsx'
 import { isTrainingPaused } from '../lib/training-pause.js'
-import ConsistencyCard from '../components/ConsistencyCard.jsx'
-import CalendarExport from '../components/CalendarExport.jsx'
-import { useUI } from '../store/useUI.js'
 import { routineConsistency } from '../lib/stats-insights.js'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -17,7 +14,7 @@ import { effectiveRoutineId, setsDoneActive, effortValue } from '../lib/history.
 import { fmtDate, isoOf, weekKey } from '../lib/format.js'
 import { useLocalNow } from '../lib/use-local-now.js'
 import { t, dateLocale } from '../lib/i18n.js'
-import { dayOverrideSheet, startFlow, guidedPlansSheet, streakDetailSheet, sessionTimingSheet, homeCalendarSheet } from '../sheets.jsx'
+import { dayOverrideSheet, startFlow, guidedPlansSheet, streakDetailSheet, homeCalendarSheet } from '../sheets.jsx'
 import BodyWeightChartCard from '../components/BodyWeightChartCard.jsx'
 import { statsWeightView } from '../lib/stats-weight-view.js'
 import { routineMuscleSheet } from '../components/RoutineMusclePreview.jsx'
@@ -129,8 +126,6 @@ export default function Home() {
     </div>
 
     <BodyWeightChartCard id="training-bodyweight" S={weightState} now={today.getTime()} />
-
-    <div id="training-consistency"><ConsistencyCard S={S} now={today} onTimes={sessionTimingSheet} onExport={() => useUI.getState().openSheet(close => <CalendarExport S={S} anchor={today} close={close} reportType="consistency" />)} /></div>
 
     <TrainingPauseAction onlyPaused />
   </div>

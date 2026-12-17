@@ -19,7 +19,7 @@ export const TOUR_STEPS = [
   ['/nutrition','nutrition-food','Log food and water','Add foods to a meal, reuse recent foods or copy the previous day. Calories, protein, carbs, fat and water update for the selected day.','Nutrition'],
   ['/nutrition','nutrition-goals','Set your nutrition goals','Set daily calorie, macro and water goals. The optional calculator uses your inputs to suggest a calorie goal; you choose what to save.','Nutrition'],
   ['/home','streak','Explore your streak calendar','Week opens first. Switch to Month or Year, or expand recent workouts. Export the selected period as an image or PDF, with a white or black background.','Tracking'],
-  ['/home','consistency','Review consistency and session times','Times shows three recent sessions; Show more reveals the rest.','Tracking'],
+  ['/stats?section=consistency','consistency','Review consistency and session times','Times shows three recent sessions; Show more reveals the rest.','Tracking'],
   ['/stats?section=history','stats-view','Choose your Stats view','Swipe through Stats. Use this arrow to open a section or change its order.','Tracking'],
   ['/stats?section=history','stats-actions','Review and export your records','Open reports, Progress, History or InBody here. Select dashboards and dates before exporting; the creation percentage shows when the file is ready.','Tracking'],
   ['/stats?section=history','history','Inspect saved exercises','Open a workout in History. Tap an exercise expand button or hold its card for half a second to see its image and recorded sets, grouped by set type.','Tracking'],
