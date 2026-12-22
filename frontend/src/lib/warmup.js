@@ -20,15 +20,19 @@ export function warmupPrescription({ workWeight = 0, workReps = 1, count = 0, st
   return reps.map((r, i) => ({ w: weights[i], r, done: false, phase: 'warmup', warmup: true }))
 }
 
-export function recalculatePendingWarmups(rows, { step = 2.5, mode = 'reps', side = false } = {}) {
+export function recalculatePendingWarmups(rows, { step = 2.5, mode = 'reps', side = false, force = false } = {}) {
   const firstWork = rows.findIndex(row => !isWarmupRow(row))
   if (firstWork <= 0) return rows
-  const work = rows[firstWork]
+  const work = rows.find(row => !isWarmupRow(row) && row.role === 'top') || rows[firstWork]
   const generated = warmupPrescription({ workWeight: work.w || 0, workReps: work.r || 1, workSec: work.sec || 0, count: firstWork, step, mode, side })
   return rows.map((row, i) => {
     if (i >= firstWork || row.done || row.leftDone || row.rightDone) return row
     const next = { ...row, ...generated[i], done: false }
-    for (const field of ['w','r','sec']) if (row.manualFields?.[field]) next[field] = row[field]
+    if (force) {
+      delete next.manualFields
+    } else {
+      for (const field of ['w','r','sec']) if (row.manualFields?.[field]) next[field] = row[field]
+    }
     return next
   })
 }

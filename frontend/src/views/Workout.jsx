@@ -92,7 +92,7 @@ function SupersetRemoveChoices({ indices, workout, onSelect }) {
 // Equipment loaded with plates on a sleeve: the plate calculator applies.
 const PLATE_LOADED = new Set(['barbell', 'olympic barbell', 'ez barbell', 'trap bar'])
 
-function ExerciseBlock({ preview, entryIdx, compact, showLoadPrompt = true, onToggle, onField, onAddSet, onRemoveSet, onAddWarmup, onRemoveSetAt, onStartTimed, onPairPrev, onPairNext, onSubstitute }) {
+function ExerciseBlock({ preview, entryIdx, compact, showLoadPrompt = true, onToggle, onField, onAddSet, onRemoveSet, onAddWarmup, onRemoveSetAt, onStartTimed, onPairPrev, onPairNext, onSubstitute, onSessionNote = null, hasSessionNote = false }) {
   const stored = useStore(s => s.S)
   const S = preview ? {...stored, active:preview} : stored
   const update = useStore(s => s.update)
@@ -226,8 +226,9 @@ function ExerciseBlock({ preview, entryIdx, compact, showLoadPrompt = true, onTo
     <Media ex={ex} key={entry.id} compact={compact} minimizable />
     <div className="exercise-heading">
       <div className={'exercise-title' + (compact ? ' compact' : '')}>{exerciseNameFor(ex, { entry, routineId: S.active.routineId })}</div>
-      {!compact && <div className="exercise-heading-actions">
-        <button className="iconbtn workout-substitute-btn" aria-label={t('Substitute for this workout')} title={t('Substitute for this workout')} onClick={onSubstitute}><Icon name="shuffle" /></button>
+      {(onSessionNote || !compact) && <div className="exercise-heading-actions">
+        {onSessionNote && <button type="button" className={'iconbtn workout-note-btn' + (hasSessionNote ? ' active' : '')} aria-label={hasSessionNote ? t('Edit session note') : t('Add session note')} title={hasSessionNote ? t('Edit session note') : t('Add session note')} onClick={onSessionNote}><Icon name="pencil" /></button>}
+        {!compact && <button type="button" className="iconbtn workout-substitute-btn" aria-label={t('Substitute for this workout')} title={t('Substitute for this workout')} onClick={onSubstitute}><Icon name="shuffle" /></button>}
       </div>}
     </div>
     {!compact && (onPairPrev || onPairNext) && <div className="workout-pair-actions" data-tour="supersets">
@@ -450,8 +451,9 @@ function ActiveWorkout() {
         : cascadeWeight(e.sets, i, safe)
     }
     if (field === 'r' && e.target?.setScheme === 'topback' && !warm) e.sets = cascadeTopBackReps(e.sets, i, safe, e.target)
-    const firstWork = e.sets.findIndex(row => !isWarmupRow(row))
-    if (i === firstWork && (field === 'w' || field === 'r' || field === 'sec')) e.sets = rerampWarmups(e.sets, loadingStepFor({ ...e.target, id: e.id }, S.unit))
+    const topWork = e.sets.findIndex(row => !isWarmupRow(row) && row.role === 'top')
+    const warmupRefIdx = topWork >= 0 ? topWork : e.sets.findIndex(row => !isWarmupRow(row))
+    if (i === warmupRefIdx && (field === 'w' || field === 'r' || field === 'sec')) e.sets = rerampWarmups(e.sets, loadingStepFor({ ...e.target, id: e.id }, S.unit))
   })
   const modeAt = idx => modeOf({ ...(A.entries[idx].target || {}), id: A.entries[idx].id })
   const addSet = idx => mutEntry(idx, e => {
@@ -733,11 +735,12 @@ function ActiveWorkout() {
           {unit.map((idx, k) => <div key={idx} ref={el => { exRefs.current[idx] = el }} className="ss-ex" data-exidx={idx}>
             {k > 0 && <div className="ss-amp">+</div>}
             <ExerciseBlock entryIdx={idx} compact showLoadPrompt={idx === pendingPromptEntryIdx}
+              onSessionNote={k === 0 ? sessionNoteSheet : null} hasSessionNote={!!A.note}
               onToggle={(i, options) => toggle(idx, i, options)} onField={(i, f, v) => setField(idx, i, f, v)} onAddSet={() => addSet(idx)} onRemoveSet={() => removeSet(idx)} onAddWarmup={() => addWarmup(idx)} onRemoveSetAt={i => removeSetAt(idx, i)} onStartTimed={i => startTimed(idx, i)} />
           </div>)}
         </div>
       ) : (
-        <ExerciseBlock entryIdx={cur} onToggle={(i, options) => toggle(cur, i, options)} onField={(i, f, v) => setField(cur, i, f, v)} onAddSet={() => addSet(cur)} onRemoveSet={() => removeSet(cur)} onAddWarmup={() => addWarmup(cur)} onRemoveSetAt={i => removeSetAt(cur, i)} onStartTimed={i => startTimed(cur, i)} onPairPrev={onPairPrev} onPairNext={onPairNext} onSubstitute={() => substituteExercise(cur)} />
+        <ExerciseBlock entryIdx={cur} onSessionNote={sessionNoteSheet} hasSessionNote={!!A.note} onToggle={(i, options) => toggle(cur, i, options)} onField={(i, f, v) => setField(cur, i, f, v)} onAddSet={() => addSet(cur)} onRemoveSet={() => removeSet(cur)} onAddWarmup={() => addWarmup(cur)} onRemoveSetAt={i => removeSetAt(cur, i)} onStartTimed={i => startTimed(cur, i)} onPairPrev={onPairPrev} onPairNext={onPairNext} onSubstitute={() => substituteExercise(cur)} />
       )}
     </> : <div className="empty"><div className="ico"><Icon name="shuffle" /></div>{t('Freestyle workout — add your first exercise.')}</div>}
 
@@ -747,39 +750,37 @@ function ActiveWorkout() {
       <Button trailingIcon="chevronRight" disabled={hasPendingLoadPrompt || unitIdx < 0 || unitIdx >= units.length - 1} onClick={() => update(s => { s.active.cur = units[unitIdx + 1][0] })}>{t('Next')}</Button>
     </div>
     <div style={{ height: 10 }} />
-    <Button onClick={() => exercisePicker(ex => {
-      const routine = S.routines.find(r => r.id === A.routineId)
-      const freestyle = !A.routineId
-      // Freestyle has no routine prescription to apply: show the last target in the config
-      // sheet and carry its completed rows forward. A planned session keeps its existing path.
-      const seed = freestyle ? freestyleConfig(S, { id: ex.id, ...defaultConfig(ex.id) }) : null
-      exConfigSheet(ex, null, cfg => update(s => {
-        const full = { ...cfg, id: ex.id }
-        s.active.entries.push(buildSessionExercise(s, full, s.routines.find(r => r.id === s.active.routineId), { freestyle }))
-        s.active.cur = s.active.entries.length - 1
-      }), null, routine, seed)
-    })} icon="plus">{t('Add exercise')}</Button>
-    {A.entries.length > 0 && <>
-      <div style={{ height: 6 }} />
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <Button size="sm" icon="minus" style={{ color: 'var(--red)' }} disabled={!!work} onClick={removeExerciseSheet}>{t('Remove exercise')}</Button>
-      </div>
-    </>}
-    <div style={{ height: 10 }} />
-    {/* Wrapping up is when you know how the session went, so the note sits with the finish
-        button rather than somewhere in the header. */}
-    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+    <div className={'workout-footer-actions' + (A.entries.length > 0 ? ' split' : '')}>
+      <Button size="sm" onClick={() => exercisePicker(ex => {
+        const routine = S.routines.find(r => r.id === A.routineId)
+        const freestyle = !A.routineId
+        // Freestyle has no routine prescription to apply: show the last target in the config
+        // sheet and carry its completed rows forward. A planned session keeps its existing path.
+        const seed = freestyle ? freestyleConfig(S, { id: ex.id, ...defaultConfig(ex.id) }) : null
+        exConfigSheet(ex, null, cfg => update(s => {
+          const full = { ...cfg, id: ex.id }
+          s.active.entries.push(buildSessionExercise(s, full, s.routines.find(r => r.id === s.active.routineId), { freestyle }))
+          s.active.cur = s.active.entries.length - 1
+        }), null, routine, seed)
+      })} icon="plus">{t('Add exercise')}</Button>
+      {A.entries.length > 0 && (
+        <Button size="sm" icon="minus" className="workout-remove-ex-btn" style={{ color: 'var(--red)' }} disabled={!!work} onClick={removeExerciseSheet}>{t('Remove exercise')}</Button>
+      )}
+    </div>
+    {A.entries.length === 0 && <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
       <Button size="sm" icon="pencil" variant={A.note ? 'tinted' : undefined} onClick={sessionNoteSheet}>
         {A.note ? t('Edit session note') : t('Add session note')}
       </Button>
-    </div>
+    </div>}
     {(() => {
       const workEntries = A.entries.filter(e => e.sets.some(s => !isWarmupRow(s)))
       const exDone = workEntries.filter(e => e.sets.filter(s => !isWarmupRow(s)).every(s => s.done)).length
       const allDone = effectiveWorkoutComplete(A)
-      return <button className={allDone ? 'btn primary' : 'btn ghost dim'} onClick={finishWorkout}>
-        {allDone ? t('Finish workout') : t('Finish workout early · {0} exercises', exDone + '/' + workEntries.length)}
-      </button>
+      return <div className="workout-finish-early">
+        <button className={allDone ? 'btn primary' : 'btn ghost dim'} onClick={finishWorkout}>
+          {allDone ? t('Finish workout') : t('Finish workout early · {0} exercises', exDone + '/' + workEntries.length)}
+        </button>
+      </div>
     })()}
     {handsFree && canHandsFree && <HandsFreeConsole
       exerciseName={exerciseNameFor(exOr(activeEntry.id), { entry: activeEntry, routineId: A.routineId })}

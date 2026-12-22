@@ -578,9 +578,9 @@ export function cascadeTopBackReps(rows, from, value, cfg) {
  * happened, and rewriting performed work is data loss. Entries with nothing to ramp toward
  * — cardio, bodyweight, an unloaded hold — are returned untouched.
  */
-export function rerampWarmups(rows, step = 2.5) {
-  const firstWork = rows.find(x => !isWarmupRow(x))
-  return recalculatePendingWarmups(rows, { step, mode: firstWork?.sec != null ? 'time' : 'reps', side: !!firstWork?.side })
+export function rerampWarmups(rows, step = 2.5, options = {}) {
+  const refWork = rows.find(x => !isWarmupRow(x) && x.role === 'top') || rows.find(x => !isWarmupRow(x))
+  return recalculatePendingWarmups(rows, { step, mode: refWork?.sec != null ? 'time' : 'reps', side: !!refWork?.side, ...options })
 }
 
 export function insertWarmupRow(rows, mode, target, step = 2.5) {

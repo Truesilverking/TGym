@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { parseHTML } from 'linkedom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Workout from './Workout.jsx'
-import { workoutCompleteSheet } from '../sheets.jsx'
+import { workoutCompleteSheet, sessionNoteSheet } from '../sheets.jsx'
 
 const mocks = vi.hoisted(() => {
   const state = {
@@ -142,6 +142,23 @@ describe('Workout set completion flow', () => {
     expect(container.textContent).toContain('Finish workout early · 1/2 exercises')
     expect(container.textContent).not.toContain('Finish workout early · 1/3 exercises')
     expect(workoutCompleteSheet).not.toHaveBeenCalled()
+  })
+
+  it('places session note next to the exercise title, Add/Remove side by side, and Finish early centered below', async () => {
+    await mount([exercise('a', [false]), exercise('b', [false])], 0)
+    const noteBtn = container.querySelector('.exercise-heading .exercise-heading-actions button[aria-label="Add session note"]')
+    expect(noteBtn).not.toBeNull()
+    await act(async () => { noteBtn.click() })
+    expect(sessionNoteSheet).toHaveBeenCalledOnce()
+
+    const footerActions = container.querySelector('.workout-footer-actions.split')
+    expect(footerActions).not.toBeNull()
+    const actionLabels = [...footerActions.querySelectorAll('button')].map(b => b.textContent.trim())
+    expect(actionLabels).toEqual(['Add exercise', 'Remove exercise'])
+
+    const finishEarly = container.querySelector('.workout-finish-early button')
+    expect(finishEarly?.textContent.trim()).toBe('Finish workout early · 0/2 exercises')
+    expect(footerActions.nextElementSibling).toBe(finishEarly.parentElement)
   })
   it('reopens the finish decision once for restored completed work, ignoring unchecked warmups', async () => {
     await mount([exercise('restored', [false, true])], 0, S => {

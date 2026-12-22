@@ -3,6 +3,7 @@ import { isTrainingPaused, pausedDaysBetween, calendarDateForTrainingDay, dayNum
 import { trackingStart, statisticsState, isUntracked } from './training-history.js'
 import { isoOf, todayISO } from './format.js'
 import { isWarmupRow, modeForSet } from './workout-model.js'
+import { recalculatePendingWarmups } from './warmup.js'
 import { STREAK_CONFIG, streakMilestonesThrough } from './streak-milestones.js'
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
@@ -172,7 +173,21 @@ export function applyTrainingPlan(rows, cfg, step = 2.5, deload = null) {
       deload: true,
     })
     work = work.map(reduce)
-    warm = warm.map(reduce)
+    if (warm.length) {
+      warm = recalculatePendingWarmups([...warm, ...work], {
+        step,
+        mode: work[0]?.sec != null ? 'time' : 'reps',
+        side: !!work[0]?.side,
+        force: true,
+      }).slice(0, warm.length).map(row => ({ ...row, deload: true }))
+    }
+  } else if (warm.length) {
+    warm = recalculatePendingWarmups([...warm, ...work], {
+      step,
+      mode: work[0]?.sec != null ? 'time' : 'reps',
+      side: !!work[0]?.side,
+      force: true,
+    }).slice(0, warm.length)
   }
   return [...warm, ...work].map(row => seedPlannedRir(row, cfg))
 }

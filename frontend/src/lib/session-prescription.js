@@ -37,7 +37,12 @@ export function buildSessionExercise(S, cfg, routine = null, { deload = deloadSt
   const baseTarget = deloadTargetFor(withBackoffRepsMode(cfg, S), deload)
   const target = rampActive ? returnTargetFor(baseTarget, returnRamp) : baseTarget
   const baseSets = applyIntensifierPlan(applyTrainingPlan(prescribed, target, step, deload), target)
-  const plannedSets = rampActive ? applyReturnPlanToSets(baseSets, target, step, returnRamp) : baseSets
+  const rampSets = rampActive ? applyReturnPlanToSets(baseSets, target, step, returnRamp) : baseSets
+  // Always calculate starting warm-ups fresh from the Top set or first working set, even if
+  // the athlete edited/topped out warm-up weights in a previous session.
+  const plannedSets = target.intensifier?.type !== 'restpause' && rampSets.some(isWarmupRow)
+    ? rerampWarmups(rampSets, step, { force: true })
+    : rampSets
   // Keep each editable drop's baseline with that drop. Rows and drops can be
   // inserted/removed before consent, and converting units changes rounding.
   const sets = loadProgression ? plannedSets.map(row => Array.isArray(row.drops)

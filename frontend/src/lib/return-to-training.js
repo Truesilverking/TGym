@@ -7,6 +7,7 @@ import { hasWorkoutActivity } from './session-activity.js'
 import { dayISO, dayNumber, isTrainingPaused } from './training-pause.js'
 import { todayISO } from './format.js'
 import { isWarmupRow } from './workout-model.js'
+import { recalculatePendingWarmups } from './warmup.js'
 import { seedPlannedRir } from './training-plan.js'
 
 export const RETURN_MIN_DAYS = 10
@@ -214,10 +215,13 @@ export function applyReturnPlanToSets(rows, cfg, step = 2.5, returnStatus = null
   }
 
   const nextWork = work.map(scaleRow)
-  const nextWarm = warm.map(row => ({
-    ...row,
-    returnRamp: true,
-    w: loadPct < 1 && row.w > 0 ? snap(row.w * loadPct, step) : row.w,
-  }))
+  const nextWarm = warm.length
+    ? recalculatePendingWarmups([...warm, ...nextWork], {
+      step,
+      mode: nextWork[0]?.sec != null ? 'time' : 'reps',
+      side: !!nextWork[0]?.side,
+      force: true,
+    }).slice(0, warm.length).map(row => ({ ...row, returnRamp: true }))
+    : []
   return [...nextWarm, ...nextWork].map(row => seedPlannedRir(row, returnTargetFor(cfg, returnStatus)))
 }
