@@ -28,13 +28,21 @@ public class UpdatePushPlugin extends Plugin {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 NotificationManager manager = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
                 if (manager != null && manager.getNotificationChannel(CHANNEL_ID) == null) {
-                    manager.createNotificationChannel(new NotificationChannel(CHANNEL_ID, "TGym updates", NotificationManager.IMPORTANCE_HIGH));
+                    NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "TGym updates", NotificationManager.IMPORTANCE_HIGH);
+                    channel.setDescription("TGym app update alerts");
+                    channel.enableVibration(true);
+                    manager.createNotificationChannel(channel);
                 }
             }
             FirebaseMessaging.getInstance().subscribeToTopic("tgym_updates_v2")
-                .addOnSuccessListener(unused -> FirebaseMessaging.getInstance().unsubscribeFromTopic("tgym_updates")
-                    .addOnSuccessListener(removed -> call.resolve())
-                    .addOnFailureListener(error -> call.reject("Update subscription migration incomplete", error)))
+                .addOnSuccessListener(unused -> {
+                    FirebaseMessaging.getInstance().unsubscribeFromTopic("tgym_updates")
+                        .addOnSuccessListener(removed -> call.resolve())
+                        .addOnFailureListener(error -> {
+                            android.util.Log.w("TGymUpdate", "Legacy topic unsubscribe deferred", error);
+                            call.resolve();
+                        });
+                })
                 .addOnFailureListener(error -> call.reject("Update notifications unavailable", error));
         } catch (Exception error) {
             call.reject("Update notifications unavailable", error);

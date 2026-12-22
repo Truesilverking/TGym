@@ -4,6 +4,7 @@ import { useUI } from '../store/useUI.js'
 import { useStore } from '../store/useStore.js'
 import { t } from '../lib/i18n.js'
 import { Button } from './ui.jsx'
+import Icon from './Icon.jsx'
 import { activatePwaUpdate, checkForAppUpdate, dismissUpdate, updateUrlFor } from '../lib/app-update.js'
 import { APP_DISTRIBUTION } from '../lib/app-meta.js'
 import { createBackup } from '../lib/backup.js'
@@ -53,20 +54,30 @@ function UpdateDialog({manifest, close}) {
     }
     finally { setBusy(false) }
   }
-  return <><h3>{t('Update available')}</h3><p>{t('TGym {0} is available.', manifest.version)}</p>
-    {!!manifest.notes.length && <ul>{manifest.notes.map((note,i) => <li key={i}>{note}</li>)}</ul>}
-    {busy && <progress max="100" value={percent} style={{width:'100%'}} />}
-    {permission && <p>{t('Allow updates from TGym in Android settings, then return and tap Update.')}</p>}
-    {error && <p role="alert">{error}</p>}
-    <Button variant="primary" disabled={busy} onClick={install}>{busy ? `${t('Working…')} ${percent}%` : t('Update')}</Button>
-    {!manifest.mandatory && <Button disabled={busy} onClick={() => {dismissUpdate(manifest.version, distribution); close()}}>{t('Later')}</Button>}
-  </>
+  return <div className="app-update-modal">
+    <div className="app-update-badge" aria-hidden="true"><Icon name="arrowUp" size={24} /></div>
+    <span className="app-update-version">v{manifest.version}</span>
+    <h3>{t('Update available')}</h3>
+    <p className="app-update-copy">{t('TGym {0} is available.', manifest.version)}</p>
+    {!!manifest.notes?.length && <ul className="app-update-notes">{manifest.notes.map((note,i) => <li key={i}>{note}</li>)}</ul>}
+    {busy && <progress className="app-update-progress" max="100" value={percent} />}
+    {permission && <p className="app-update-hint">{t('Allow updates from TGym in Android settings, then return and tap Update.')}</p>}
+    {error && <p className="app-update-error" role="alert">{error}</p>}
+    <div className="app-update-actions">
+      <Button variant="primary" disabled={busy} onClick={install}>{busy ? `${t('Working…')} ${percent}%` : t('Update')}</Button>
+      {!manifest.mandatory && <Button variant="ghost" disabled={busy} onClick={() => {dismissUpdate(manifest.version, distribution); close()}}>{t('Later')}</Button>}
+    </div>
+  </div>
 }
 let visibleVersion = null
 export function showUpdateSheet(manifest) {
   if (visibleVersion === manifest.version) return
   visibleVersion = manifest.version
-  useUI.getState().openSheet(close => <UpdateDialog manifest={manifest} close={close} />, {onClose: () => {visibleVersion = null}})
+  useUI.getState().openSheet(close => <UpdateDialog manifest={manifest} close={close} />, {
+    kind: 'center',
+    locked: !!manifest.mandatory,
+    onClose: () => { visibleVersion = null },
+  })
 }
 export async function manualUpdateCheck() {
   const result = await checkForAppUpdate({force:true, distribution})
@@ -94,14 +105,34 @@ export function UpdateCheckButton() {
 }
 export default function AppUpdate() {
   useEffect(() => {
-    let gone = false, stopPush = () => {}
+    let gone = false, stopPush = () => {}, pushActive = false, pushPending = false
     const check = (force = false) => checkForAppUpdate({force, distribution}).then(r => {if (!gone && r.update) showUpdateSheet(r.update)}).catch(() => {})
+    const ensurePush = (requestPermission = false) => {
+      if (gone || pushActive || pushPending) return
+      pushPending = true
+      void initializeUpdatePush(() => {if (!gone) void check(true)}, { requestPermission })
+        .then(stop => {
+          if (gone) { stop?.(); return }
+          stopPush = stop || (() => {})
+          pushActive = !!stop?.active
+        })
+        .catch(() => {})
+        .finally(() => { pushPending = false })
+    }
     // Native builds check immediately on launch, bypassing the background interval throttle.
     // The four-hour interval still limits subsequent automatic checks while the app remains open.
     void check(Capacitor.isNativePlatform())
-    void initializeUpdatePush(() => {if (!gone) void check(true)}).then(stop => {if (gone) stop(); else stopPush = stop})
-    const visible = () => {if (document.visibilityState === 'visible') void check(Capacitor.isNativePlatform())}
-    const online = () => {void check(Capacitor.isNativePlatform())}
+    ensurePush(true)
+    const visible = () => {
+      if (document.visibilityState === 'visible') {
+        ensurePush(false)
+        void check(Capacitor.isNativePlatform())
+      }
+    }
+    const online = () => {
+      ensurePush(false)
+      void check(Capacitor.isNativePlatform())
+    }
     const interval = setInterval(() => {if (document.visibilityState === 'visible') void check()}, 4 * 60 * 60 * 1000)
     document.addEventListener('visibilitychange', visible)
     window.addEventListener('online', online)

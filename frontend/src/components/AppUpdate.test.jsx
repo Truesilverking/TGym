@@ -117,3 +117,19 @@ it('Update reports a recoverable backup failure and never starts the worker or c
   expect([...host.querySelectorAll('button')].find(b=>b.textContent==='Update').disabled).toBe(false)
  }finally{act(()=>root.unmount())}
 })
+it('opens the update prompt as a centered overlay modal and locks only mandatory releases',async()=>{
+ showUpdateSheet({version:'1.21.2',notes:['Fix alerts'],mandatory:false})
+ expect(mocks.sheet).toHaveBeenLastCalledWith(expect.any(Function),expect.objectContaining({kind:'center',locked:false}))
+ const host=document.createElement('div'),root=createRoot(host)
+ try {
+  await act(()=>root.render(mocks.sheet.mock.calls.at(-1)[0](vi.fn())))
+  expect(host.querySelector('.app-update-modal')).not.toBeNull()
+  expect(host.querySelector('.app-update-version').textContent).toBe('v1.21.2')
+ } finally {
+  mocks.sheet.mock.calls.at(-1)[1].onClose()
+  act(()=>root.unmount())
+ }
+ showUpdateSheet({version:'1.21.3',notes:[],mandatory:true})
+ expect(mocks.sheet).toHaveBeenLastCalledWith(expect.any(Function),expect.objectContaining({kind:'center',locked:true}))
+ mocks.sheet.mock.calls.at(-1)[1].onClose()
+})

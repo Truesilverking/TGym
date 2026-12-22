@@ -129,6 +129,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ env.PWA_SITE }}
+      - name: Wait for Pages artifact availability
+        run: sleep 5
       - uses: actions/deploy-pages@v4
       - name: Verify published update metadata
         env:

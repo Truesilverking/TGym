@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-const mocks=vi.hoisted(()=>({platform:'android',listeners:{}, availability:vi.fn(), subscribe:vi.fn(), register:vi.fn(), removed:vi.fn()}))
+const mocks=vi.hoisted(()=>({platform:'android',listeners:{}, availability:vi.fn(), subscribe:vi.fn(), register:vi.fn(), removed:vi.fn(), checkPermissions:vi.fn(), requestPermissions:vi.fn()}))
 vi.mock('@capacitor/core',()=>({Capacitor:{isNativePlatform:()=>mocks.platform!=='web',getPlatform:()=>mocks.platform},registerPlugin:()=>({availability:mocks.availability,subscribe:mocks.subscribe})}))
-vi.mock('@capacitor/push-notifications',()=>({PushNotifications:{checkPermissions:async()=>({receive:'granted'}),addListener:async(name,fn)=>{mocks.listeners[name]=fn;return {remove:mocks.removed}},register:mocks.register}}))
+vi.mock('@capacitor/push-notifications',()=>({PushNotifications:{checkPermissions:mocks.checkPermissions,requestPermissions:mocks.requestPermissions,addListener:async(name,fn)=>{mocks.listeners[name]=fn;return {remove:mocks.removed}},register:mocks.register}}))
 import { initializeUpdatePush } from './update-push.js'
-beforeEach(()=>{vi.resetAllMocks();mocks.availability.mockResolvedValue({configured:true});mocks.subscribe.mockResolvedValue();mocks.platform='android'})
+beforeEach(()=>{vi.resetAllMocks();mocks.availability.mockResolvedValue({configured:true});mocks.subscribe.mockResolvedValue();mocks.checkPermissions.mockResolvedValue({receive:'granted'});mocks.requestPermissions.mockResolvedValue({receive:'granted'});mocks.platform='android'})
 describe('update push routing',()=>{
  it('never enters native push registration without Firebase configuration',async()=>{
   mocks.availability.mockResolvedValue({configured:false})
@@ -38,6 +38,20 @@ describe('update push routing',()=>{
   mocks.listeners.pushNotificationReceived({data:{type:'unrelated'}})
   expect(notify.mock.calls).toEqual([['1.15.10'],['1.15.10']])
   expect(mocks.subscribe).toHaveBeenCalledOnce()
- stop(); expect(mocks.removed).toHaveBeenCalledTimes(3)
+  expect(stop.active).toBe(true)
+  stop(); expect(mocks.removed).toHaveBeenCalledTimes(3)
+ })
+ it('does not re-prompt permissions when requestPermission is false and subscribes once granted',async()=>{
+  mocks.checkPermissions.mockResolvedValueOnce({receive:'denied'})
+  const inactive=await initializeUpdatePush(vi.fn(),{requestPermission:false})
+  expect(inactive.active).toBe(false)
+  expect(mocks.requestPermissions).not.toHaveBeenCalled()
+  expect(mocks.register).not.toHaveBeenCalled()
+  mocks.checkPermissions.mockResolvedValueOnce({receive:'granted'})
+  const active=await initializeUpdatePush(vi.fn(),{requestPermission:false})
+  expect(active.active).toBe(true)
+  expect(mocks.register).toHaveBeenCalledOnce()
+  expect(mocks.subscribe).toHaveBeenCalledOnce()
+  active()
  })
 })

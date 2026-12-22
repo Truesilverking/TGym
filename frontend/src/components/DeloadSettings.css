@@ -10,7 +10,9 @@
 .deload-settings-chevron.expanded{transform:rotate(180deg)}
 .deload-settings-panel{border-top:var(--hair) solid var(--sep);animation:deload-settings-in .16s ease-out}
 .deload-settings-panel[hidden]{display:none}
-.deload-settings>.reminder-feedback{justify-content:center;text-align:center;padding:0 14px}.deload-settings>.reminder-feedback>span{flex:0 1 auto}
+.deload-settings .reminder-feedback{margin:0;padding:10px 14px 12px;border-top:var(--hair) solid var(--sep);justify-content:center;text-align:center}
+.deload-settings .reminder-feedback.warning,.deload-settings .reminder-feedback[role=alert]{border-left:none;border-top:var(--hair) solid var(--sep);padding:10px 14px 12px;box-shadow:inset 3px 0 0 var(--orange);justify-content:flex-start;text-align:left}
+.deload-settings .reminder-feedback>span{flex:0 1 auto;min-width:0}
 .deload-settings-date{justify-content:space-between;flex-wrap:wrap}
 .deload-settings-date .input{width:150px;max-width:100%;flex:0 1 150px;min-height:44px}
 .deload-settings-date .input[aria-invalid="true"]{border-color:var(--red)}
