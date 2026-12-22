@@ -500,7 +500,8 @@ function topBackGroup(rows, from) {
 
 /** Keep a Top/Back-off session proportional without ever rewriting performed work. */
 export function cascadeTopBackWeight(rows, from, value, cfg, step = 2.5) {
-  if (cfg?.setScheme !== 'topback') return cascadeWeight(rows, from, value)
+  const hasTopBackRoles = rows.some(r => r?.role === 'top') && rows.some(r => r?.role === 'backoff')
+  if (cfg?.setScheme !== 'topback' && !hasTopBackRoles) return cascadeWeight(rows, from, value)
   const next = rows.map(row => ({ ...row }))
   const edited = next[from]
   if (!edited || isWarmupRow(edited)) return cascadeWeight(rows, from, value)
@@ -516,8 +517,8 @@ export function cascadeTopBackWeight(rows, from, value, cfg, step = 2.5) {
         if (row.manualFields?.w) return
         if (value == null) delete row.w; else row.w = value
       } else if (row.role === 'backoff') {
-        // A manual Back-off load belongs to this Top weight. Explicitly changing
-        // Top restores the prescription for pending work, including after reopen.
+        // A manual Back-off load belongs to the previous Top weight. Explicitly changing
+        // Top (up or down) restores automatic recalculation for every pending Back-off row.
         // Only release the load override; manual reps/effort stay independent.
         if (row.manualFields?.w) {
           row.manualFields = { ...row.manualFields }

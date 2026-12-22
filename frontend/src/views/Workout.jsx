@@ -1,4 +1,3 @@
-import { launchSpotifree } from '../lib/spotifree-sync.js'
 import { actualRepValidation } from '../lib/workout-input.js'
 import { nextDailyRoutine } from '../lib/daily-plan.js'
 import DailyPlan from '../components/DailyPlan.jsx'
@@ -20,7 +19,7 @@ import Media from '../components/Media.jsx'
 import HandsFreeConsole from '../components/HandsFreeConsole.jsx'
 import LoadProgressionChoice from '../components/LoadProgressionChoice.jsx'
 import { buildSessionExercise, resolveLoadProgression } from '../lib/session-prescription.js'
-import { startFlow, exercisePicker, exConfigSheet, exerciseDetailSheet, topWeightSheet, finishWorkout, workoutCompleteSheet, confirmSheet, exerciseNoteSheet, sessionNoteSheet, plateCalculatorSheet } from '../sheets.jsx'
+import { startFlow, exercisePicker, exConfigSheet, topWeightSheet, finishWorkout, workoutCompleteSheet, confirmSheet, sessionNoteSheet, plateCalculatorSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, Check, NumberField } from '../components/ui.jsx'
 import WeightField from '../components/WeightField.jsx'
@@ -93,7 +92,7 @@ function SupersetRemoveChoices({ indices, workout, onSelect }) {
 // Equipment loaded with plates on a sleeve: the plate calculator applies.
 const PLATE_LOADED = new Set(['barbell', 'olympic barbell', 'ez barbell', 'trap bar'])
 
-function ExerciseBlock({ preview, entryIdx, compact, onToggle, onField, onAddSet, onRemoveSet, onAddWarmup, onRemoveSetAt, onStartTimed, onPairPrev, onPairNext, onSubstitute }) {
+function ExerciseBlock({ preview, entryIdx, compact, showLoadPrompt = true, onToggle, onField, onAddSet, onRemoveSet, onAddWarmup, onRemoveSetAt, onStartTimed, onPairPrev, onPairNext, onSubstitute }) {
   const stored = useStore(s => s.S)
   const S = preview ? {...stored, active:preview} : stored
   const update = useStore(s => s.update)
@@ -227,27 +226,19 @@ function ExerciseBlock({ preview, entryIdx, compact, onToggle, onField, onAddSet
     <Media ex={ex} key={entry.id} compact={compact} minimizable />
     <div className="exercise-heading">
       <div className={'exercise-title' + (compact ? ' compact' : '')}>{exerciseNameFor(ex, { entry, routineId: S.active.routineId })}</div>
-      <div className="exercise-heading-actions">
-        {!compact && <button className="iconbtn" aria-label={t('Substitute for this workout')} title={t('Substitute for this workout')} onClick={onSubstitute}><Icon name="shuffle" /></button>}
-        <button className="iconbtn" aria-label={t('Note')} title={t('Note')}
-          style={entry.note ? { color: 'var(--acc)' } : undefined}
-          onClick={() => exerciseNoteSheet(entryIdx)}><Icon name="pencil" /></button>
-        <button className="iconbtn" aria-label={t('Details')} onClick={() => exerciseDetailSheet(ex, { entry, routineId: S.active.routineId })}><Icon name="info" /></button>
-      </div>
+      {!compact && <div className="exercise-heading-actions">
+        <button className="iconbtn workout-substitute-btn" aria-label={t('Substitute for this workout')} title={t('Substitute for this workout')} onClick={onSubstitute}><Icon name="shuffle" /></button>
+      </div>}
     </div>
     {!compact && (onPairPrev || onPairNext) && <div className="workout-pair-actions" data-tour="supersets">
       {onPairPrev && <Button size="xs" variant="tinted" aria-label={t('Make superset with previous')} title={t('Make superset with previous')} onClick={onPairPrev}><span aria-hidden="true">←</span> {t('Superset')}</Button>}
       {onPairNext && <Button size="xs" variant="tinted" aria-label={t('Make superset with next')} title={t('Make superset with next')} onClick={onPairNext}>{t('Superset')} <span aria-hidden="true">→</span></Button>}
     </div>}
-    <div className="row exercise-metadata" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+    {(cardio || best > 0 || (!compact && PLATE_LOADED.has(ex.eq))) && <div className="row exercise-metadata">
       {cardio && <span className="tag acc"><Icon name="figureRun" />{t('Cardio')}</span>}
-      {/* Display the per-side prescription using its saved legacy/new semantics. */}
-      {!cardio && isPerSide(cfg) && <span className="tag acc nocap"><Icon name="shuffle" />{timed ? `${fmtSec(entry.sets.find(s => !s.done)?.sec ?? entry.sets[0]?.sec)} ${t('/ side')}` : t('{0} per side', fmtNum(sideReps(entry.sets.find(s => !s.done)?.r ?? entry.sets[0]?.r, cfg)))}</span>}
-      {(ex.tg || ex.bp) && <span className="tag">{t(ex.tg || ex.bp)}</span>}
-      {ex.eq && <span className="tag">{t(ex.eq)}</span>}
       {best > 0 && <span className="tag nocap">{t('Best:')} {fmtWeight(best)} {S.unit}</span>}
       {!compact && PLATE_LOADED.has(ex.eq) && <button className="iconbtn" aria-label={t('Plate calculator')} title={t('Plate calculator')} onClick={() => plateCalculatorSheet((entry.sets[currentSet] ?? entry.sets[entry.sets.length - 1])?.w)}><Icon name="plate" /></button>}
-    </div>
+    </div>}
     {(cfg.note || standingNote || pinnedNote || entry.note) && <details className="workout-notes">
       <summary>{t('Exercise notes')}<Icon name="chevronDown" /></summary>
       <div className="workout-notes-content">
@@ -261,7 +252,7 @@ function ExerciseBlock({ preview, entryIdx, compact, onToggle, onField, onAddSet
       {last ? <div className="exercise-last-session"><div className="exercise-last-session-heading"><b>{t('Last time')}</b><span>{fmtDate(last.d)}</span></div><div className="exercise-last-session-sets">{last.sets.map((s, i) => <span key={i}>{setLabel(entry.id, s, last.target)}</span>)}</div></div>
         : <div className="small muted first-history"><Icon name="history" /> {t('Nothing logged yet — this session sets the baseline.')}</div>}
       {plan?.why && entry.loadProgression?.status !== 'pending' && !['off','first'].includes(plan.kind) && <div className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}><Icon name={plan.kind === 'up' ? 'arrowUp' : plan.kind === 'deload' ? 'arrowDown' : 'lightbulb'} /><span>{t(...plan.why.map((value,index,args) => index > 0 && ['kg','lb'].includes(args[index+1]) ? fmtWeight(value) : value))}</span></div>}
-      {!preview && <LoadProgressionChoice progression={entry.loadProgression} unit={S.unit} topBack={cfg.setScheme === 'topback'} disabled={!!working} onChoose={accept => update(s => {
+      {!preview && showLoadPrompt && <LoadProgressionChoice progression={entry.loadProgression} unit={S.unit} topBack={cfg.setScheme === 'topback'} exerciseName={exerciseNameFor(ex, { entry, routineId: S.active.routineId })} disabled={!!working} onChoose={accept => update(s => {
         if (s.active?.id !== S.active.id || s.active.entries[entryIdx]?.id !== entry.id) return
         const current = s.active.entries[entryIdx]
         s.active.entries[entryIdx] = resolveLoadProgression(current, accept, loadingStepFor({ ...current.target, id: current.id }, s.unit))
@@ -413,6 +404,8 @@ function ActiveWorkout() {
   const unitIdx = units.findIndex(u => u === unit)
   const isSuperset = unit.length > 1
   const activeEntry = A.entries[cur]
+  const pendingPromptEntryIdx = unit.find(idx => A.entries[idx]?.loadProgression?.status === 'pending') ?? -1
+  const hasPendingLoadPrompt = pendingPromptEntryIdx >= 0
   const activeMode = activeEntry ? modeOf({ ...(activeEntry.target || {}), id: activeEntry.id }) : null
   const activeSetIdx = activeEntry ? activeEntry.sets.findIndex(row => !row.done) : -1
   const canHandsFree = activeMode === 'reps' && activeSetIdx >= 0
@@ -451,7 +444,8 @@ function ActiveWorkout() {
     // Changing a weight cascades to the following sets of the same phase, so a
     // heavier bar carries through the set instead of retyping every row.
     if (field === 'w') {
-      e.sets = e.target?.setScheme === 'topback'
+      const hasTopBack = e.target?.setScheme === 'topback' || (e.sets.some(r => r?.role === 'top') && e.sets.some(r => r?.role === 'backoff'))
+      e.sets = hasTopBack
         ? cascadeTopBackWeight(e.sets, i, safe, e.target, loadingStepFor({ ...e.target, id: e.id }, S.unit))
         : cascadeWeight(e.sets, i, safe)
     }
@@ -684,18 +678,25 @@ function ActiveWorkout() {
   }, [])
 
   return <div className="narrow">
-    <div className="hdr workout-header">
-      <div className="workout-identity"><div className="workout-name">{A.name}</div>{A.dailyPlanTotal>1 && A.dailyPlanIndex>=0 && <div className="workout-day-position">{t('Workout {0} of {1}',A.dailyPlanIndex+1,A.dailyPlanTotal)}</div>}</div>
-      <div className="workout-clock-control"><span className="sub"><Elapsed workout={A} /> · {t('{0} sets', done + '/' + total)}</span><button type="button" className="iconbtn" disabled={!!work} aria-label={t(A.timerPausedAt == null ? 'Pause workout timer' : 'Resume workout timer')} title={t(A.timerPausedAt == null ? 'Pause workout timer' : 'Resume workout timer')} aria-pressed={A.timerPausedAt != null} onClick={() => { if(A.timerPausedAt == null)stopRest(); update(s => { if(s.active)s.active = s.active.timerPausedAt == null ? {...pauseWorkoutClock(s.active),pauseReason:'manual'} : resumeWorkoutClock(s.active) }) }}><Icon name={A.timerPausedAt == null ? 'pause' : 'play'} /></button>{canHandsFree && <button type="button" className="iconbtn" aria-label={t('Hands-free mode')} title={t('Hands-free mode')} onClick={() => setHandsFree(true)}><Icon name="headphones" /></button>}<button type="button" className="iconbtn workout-music-btn" aria-label={t('Spotifree Music')} title={t('Spotifree Music')} onClick={() => launchSpotifree()}><Icon name="music" /></button></div>
-      <div className="workout-session-actions">
-      <button className="iconbtn" aria-label={t('Discard')} onClick={() => confirmSheet({ title: t('Discard workout?'), message: t('The sets you logged in this session will be lost.'), confirmText: t('Discard'), danger: true, onConfirm: () => { if (useStore.getState().S.active?.id !== A.id) return; update(s => { s.active = null }); timedGeneration.current++; useUI.getState().stopWork(); stopRest(); nav('/home') } })}><Icon name="xmark" /></button>
-      <button className="iconbtn" style={{ color: 'var(--acc)' }} aria-label={t('Finish')} onClick={finishWorkout}><Icon name="check" /></button>
+    <header className="workout-topbar">
+      <button type="button" className="iconbtn workout-back-btn" aria-label={t('Back')} title={t('Back')} onClick={() => nav('/home')}>
+        <Icon name="chevronLeft" size={24} />
+      </button>
+      <div className="workout-clock-control">
+        <span className="workout-elapsed"><Elapsed workout={A} /></span>
+        <button type="button" className="iconbtn" disabled={!!work} aria-label={t(A.timerPausedAt == null ? 'Pause workout timer' : 'Resume workout timer')} title={t(A.timerPausedAt == null ? 'Pause workout timer' : 'Resume workout timer')} aria-pressed={A.timerPausedAt != null} onClick={() => { if(A.timerPausedAt == null)stopRest(); update(s => { if(s.active)s.active = s.active.timerPausedAt == null ? {...pauseWorkoutClock(s.active),pauseReason:'manual'} : resumeWorkoutClock(s.active) }) }}><Icon name={A.timerPausedAt == null ? 'pause' : 'play'} /></button>
+        {canHandsFree && <button type="button" className="iconbtn" aria-label={t('Hands-free mode')} title={t('Hands-free mode')} onClick={() => setHandsFree(true)}><Icon name="headphones" /></button>}
       </div>
-    </div>
+      <div className="workout-session-actions">
+        <button type="button" className="iconbtn workout-discard-btn" aria-label={t('Discard')} title={t('Discard')} onClick={() => confirmSheet({ title: t('Discard workout?'), message: t('The sets you logged in this session will be lost.'), confirmText: t('Discard'), danger: true, onConfirm: () => { if (useStore.getState().S.active?.id !== A.id) return; update(s => { s.active = null }); timedGeneration.current++; useUI.getState().stopWork(); stopRest(); nav('/home') } })}><Icon name="xmark" /></button>
+        <button type="button" className="iconbtn workout-finish-btn" aria-label={t('Finish')} title={t('Finish')} onClick={finishWorkout}><Icon name="check" /></button>
+      </div>
+    </header>
+    {A.dailyPlanTotal>1 && A.dailyPlanIndex>=0 && <div className="workout-day-position">{t('Workout {0} of {1}',A.dailyPlanIndex+1,A.dailyPlanTotal)}</div>}
     <div className="wprog"><i style={{ width: (total ? done / total * 100 : 0) + '%' }} /></div>
 
     {A.entries.length ? <>
-      <button type="button" className="workout-exercise-jump" onClick={() => useUI.getState().openSheet(close => <>
+      <button type="button" className="workout-exercise-jump" disabled={hasPendingLoadPrompt} onClick={() => useUI.getState().openSheet(close => <>
         <h3>{t('Workout exercises')}</h3>
         <div className="list">
           {units.map((u, uIdx) => {
@@ -731,7 +732,7 @@ function ActiveWorkout() {
           </div>
           {unit.map((idx, k) => <div key={idx} ref={el => { exRefs.current[idx] = el }} className="ss-ex" data-exidx={idx}>
             {k > 0 && <div className="ss-amp">+</div>}
-            <ExerciseBlock entryIdx={idx} compact
+            <ExerciseBlock entryIdx={idx} compact showLoadPrompt={idx === pendingPromptEntryIdx}
               onToggle={(i, options) => toggle(idx, i, options)} onField={(i, f, v) => setField(idx, i, f, v)} onAddSet={() => addSet(idx)} onRemoveSet={() => removeSet(idx)} onAddWarmup={() => addWarmup(idx)} onRemoveSetAt={i => removeSetAt(idx, i)} onStartTimed={i => startTimed(idx, i)} />
           </div>)}
         </div>
@@ -742,8 +743,8 @@ function ActiveWorkout() {
 
     <div style={{ height: 12 }} />
     <div className="row">
-      <Button icon="chevronLeft" disabled={unitIdx <= 0} onClick={() => update(s => { s.active.cur = units[unitIdx - 1][0] })}>{t('Prev')}</Button>
-      <Button trailingIcon="chevronRight" disabled={unitIdx < 0 || unitIdx >= units.length - 1} onClick={() => update(s => { s.active.cur = units[unitIdx + 1][0] })}>{t('Next')}</Button>
+      <Button icon="chevronLeft" disabled={hasPendingLoadPrompt || unitIdx <= 0} onClick={() => update(s => { s.active.cur = units[unitIdx - 1][0] })}>{t('Prev')}</Button>
+      <Button trailingIcon="chevronRight" disabled={hasPendingLoadPrompt || unitIdx < 0 || unitIdx >= units.length - 1} onClick={() => update(s => { s.active.cur = units[unitIdx + 1][0] })}>{t('Next')}</Button>
     </div>
     <div style={{ height: 10 }} />
     <Button onClick={() => exercisePicker(ex => {
@@ -820,7 +821,7 @@ export default function Workout() {
   const active = useStore(s => s.S.active)
   if(preview||firstTour)return <WorkoutTourPreview />
   return <>
-    <div className="narrow"><Button size="sm" variant="ghost" icon="chevronLeft" style={{ minHeight:44 }} onClick={() => nav('/home')}>{t('Back')}</Button></div>
+    {!active && <div className="narrow"><button type="button" className="iconbtn workout-back-btn" aria-label={t('Back')} title={t('Back')} onClick={() => nav('/home')}><Icon name="chevronLeft" size={24} /></button></div>}
     {active ? <ActiveWorkout /> : <StartChooser />}
   </>
 }

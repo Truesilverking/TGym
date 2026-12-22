@@ -23,20 +23,22 @@ export function registerNavigationBack(handler) {
 }
 
 // What a back press means, given what is on screen. Pure, so the table below is testable.
-export function decideBack({ top, navigationOpen = false, canGoBack, exitArmed }) {
+export function decideBack({ top, blockingDialog = false, navigationOpen = false, canGoBack, exitArmed }) {
+  if (blockingDialog) return 'ignore'               // blocking modal requires an explicit choice
   if (top) return top.locked ? 'ignore' : 'sheet'   // a locked sheet swallows back on purpose
   if (navigationOpen) return 'navigation'
   if (canGoBack) return 'history'                   // a page/tab we pushed ourselves
   return exitArmed ? 'exit' : 'arm-exit'
 }
 
-export function makeBackHandler({ getSheets, closeSheet, toast, goBack, exit, now = Date.now, getNavigation = () => navigationLayers.at(-1) }) {
+export function makeBackHandler({ getSheets, closeSheet, toast, goBack, exit, now = Date.now, getNavigation = () => navigationLayers.at(-1), hasBlockingDialog = () => !!document.querySelector?.('dialog.load-progression-dialog[open]') }) {
   let armedAt = -Infinity
   return (ev = {}) => {
     const sheets = getSheets()
     const navigation = getNavigation()
     const action = decideBack({
       top: sheets[sheets.length - 1],
+      blockingDialog: typeof hasBlockingDialog === 'function' && hasBlockingDialog(),
       navigationOpen: typeof navigation === 'function',
       canGoBack: !!ev.canGoBack,
       exitArmed: now() - armedAt < EXIT_WINDOW,

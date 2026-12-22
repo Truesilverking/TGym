@@ -23,7 +23,7 @@ import { rebaseEmptyApiProfile } from '../lib/api-bootstrap.js'
 const KEY = 'gym_state_v1'
 export const DEF = {
   storageVersion: STATE_SCHEMA, hasCompletedOnboarding: false, hasCompletedAppTour: false, healthConnection: {},
-  inAppReminderMode:'both', inAppReminderDismissed:[], streakCalendarShowProfile:false, notificationSoundOn:true, enableSpotifreeSync: true,
+  inAppReminderMode:'both', inAppReminderDismissed:[], streakCalendarShowProfile:false, notificationSoundOn:true,
   unit: 'kg', restSec: 90, restPauseSec: 15, restAdvanced: { warmup: 45, supersetMove: 0, supersetRound: 120 }, sound: true, vibration: true, reduceMotion: false, keepAwake: true, lang: 'es',
   sounds: { ...DEFAULT_SOUNDS }, customSounds: [], soundVolume: 1, soundMuted: false,
   theme: 'dark', accent: 'red', body: 'male', targetW: null, heightCm: null,
@@ -34,7 +34,7 @@ export const DEF = {
   // server pull, backup import) still falls back to the `showRir` boolean this replaced and
   // keeps the column it had. See effortOf.
   reminder: { on: false, time: '08:00', dayTimes: {}, quietStart: '22:00', quietEnd: '07:00', quietOn: false, tz: null }, effort: null, strictReps: false, backoffRepsMode: 'increased',
-  deload: { on: false, normalWeeks: 6, deloadWeeks: 1, loadPct: 80, setPct: 60, targetRir: 4, startDate: null }, autoBackup: false, streakCelebrations: [], streakMilestoneLedger: { version: 1, episodes: [] },
+  deload: { on: false, normalWeeks: 6, deloadWeeks: 1, loadPct: 80, setPct: 60, targetRir: 4, startDate: null }, returnToTraining: null, autoBackup: false, streakCelebrations: [], streakMilestoneLedger: { version: 1, episodes: [] },
   cloudSync: { on: false, provider: 'google-drive', clientId: '', authorizedOnce: false, lastBackupAt: null, lastAttemptAt: null, lastFileId: null, needsAuth: false, lastError: null },
   // Equipment profiles (issue: filter Library/picker/routines by what you actually own —
   // e.g. "Home" vs "Gym" — building on the session-only equipment filter from issue #6).

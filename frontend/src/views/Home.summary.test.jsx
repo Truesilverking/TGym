@@ -59,3 +59,14 @@ it('replaces duplicate body weight summary tile with weekly sessions and highlig
   expect(host.querySelector('.bodyweight-chart-card').textContent).toContain('80kg')
   expect(host.querySelector('.today-row.home-next-workout.is-active')).toBeTruthy()
 })
+
+it('uses symmetric centered header structure for Training title and date', () => {
+  const S = { ...structuredClone(DEF), lang: 'en', hasCompletedOnboarding: true, hasCompletedAppTour: true }
+  useStore.setState({ S, user: null })
+  act(() => root.render(<MemoryRouter><Home /></MemoryRouter>))
+  const header = host.querySelector('#training-top')
+  expect(header.classList.contains('hdr-centered')).toBe(true)
+  expect(header.classList.contains('training-header')).toBe(true)
+  expect(header.querySelector('.hdr-center h1')?.textContent).toBe('Training')
+  expect(header.querySelector('.training-date')).toBeTruthy()
+})

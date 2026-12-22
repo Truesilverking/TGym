@@ -45,6 +45,7 @@ export function validateBackupState(data) {
   if (data.trainingPauses?.some(p=>!p.id || !Number.isFinite(dayNumber(p.start)) || (p.end != null && (!Number.isFinite(dayNumber(p.end)) || p.end < p.start)))) throw new Error('Invalid training pause')
   if (data.unit !== undefined && !['kg','lb'].includes(data.unit)) throw new Error('Invalid weight unit')
   if (data.active !== undefined && data.active !== null && (typeof data.active !== 'object' || Array.isArray(data.active))) throw new Error('Invalid active workout')
+  if (data.returnToTraining !== undefined && data.returnToTraining !== null && (typeof data.returnToTraining !== 'object' || Array.isArray(data.returnToTraining))) throw new Error('Invalid backup field: returnToTraining')
   const object = value => value && typeof value === 'object' && !Array.isArray(value)
   const records = (value, field) => {
     if (value === undefined) return [] // Older backups may omit optional collections.

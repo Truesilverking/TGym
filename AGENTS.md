@@ -1,6 +1,6 @@
 # Working on TGym
 
-Read `docs/ARCHITECTURE.md` before changing an unfamiliar subsystem. The source is authoritative; older upstream documentation may still refer to openGym or FrameGym.
+Read `docs/ARCHITECTURE.md` before changing an unfamiliar subsystem. The source is authoritative; older upstream documentation may still refer to openGym or FrameGym. Training physiology, MEV/MAV/MRV benchmarks, Top-Set/Back-off rules, and return-to-training protocols live in `docs/TRAINING-SCIENCE-KB.md`.
 
 ## Structure and commands
 

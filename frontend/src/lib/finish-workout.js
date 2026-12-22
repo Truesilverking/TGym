@@ -46,6 +46,7 @@ export function buildCompletedWorkout(active, { end = Date.now(), prs = [], reas
     ...(active.unit ? { unit: active.unit } : {}),
     ...(active.bwUnit ? { bwUnit: active.bwUnit } : {}),
     ...(active.deload ? { deload: true } : {}),
+    ...(active.returnRamp ? { returnRamp: true } : {}),
     entries,
     prs,
     ...(sessionNote ? { note: sessionNote } : {}),

@@ -14,7 +14,9 @@ import { effectiveRoutineId, setsDoneActive, effortValue } from '../lib/history.
 import { fmtDate, isoOf, weekKey } from '../lib/format.js'
 import { useLocalNow } from '../lib/use-local-now.js'
 import { t, dateLocale } from '../lib/i18n.js'
-import { dayOverrideSheet, startFlow, guidedPlansSheet, streakDetailSheet, homeCalendarSheet } from '../sheets.jsx'
+import { dayOverrideSheet, startFlow, guidedPlansSheet, streakDetailSheet, homeCalendarSheet, returnToTrainingSheet } from '../sheets.jsx'
+import { returnToTrainingStatus } from '../lib/return-to-training.js'
+import { ReturnToTrainingSummary } from '../components/ReturnToTrainingModal.jsx'
 import BodyWeightChartCard from '../components/BodyWeightChartCard.jsx'
 import { statsWeightView } from '../lib/stats-weight-view.js'
 import { routineMuscleSheet } from '../components/RoutineMusclePreview.jsx'
@@ -43,6 +45,7 @@ export default function Home() {
   const weightState = statsWeightView(statsState)
   const streak = trainingStreak(S,today)
   const deload = deloadStatus(S,todayIso)
+  const returnRamp = returnToTrainingStatus(S,todayIso)
   const paused = isTrainingPaused(S,todayIso)
   const dailyNutri = getDailyNutrition(S, todayIso)
   const consistency = routineConsistency(S, 56, today)
@@ -71,6 +74,35 @@ export default function Home() {
     </div>
 
     {S.deload?.on && (deload.active || (deload.daysUntil != null && deload.daysUntil <= 7)) && <div className="card" style={{ border: '1px solid color-mix(in srgb,var(--orange) 55%,transparent)' }}><div className="row" style={{ gap: 9 }}><Icon name="arrowDown" style={{ color: 'var(--orange)' }} /><div><b>{deload.active ? t('Deload week') : t('Deload week starts soon')}</b><div className="small dim">{deload.active ? t('Load {0}% · Working sets {1}% · RIR {2}', deload.config.loadPct, deload.config.setPct, effortValue('rir', deload.config.targetRir)) : t('Starts in {0} days.', deload.daysUntil) + ' · ' + deload.start + ' – ' + deload.end}</div></div></div></div>}
+
+    {returnRamp.promptDue && (
+      <section className="card rtt-card" aria-label={t('Return-to-training')}>
+        <div className="rtt-card-head">
+          <div>
+            <h2>{t('Welcome back — ease back in?')}</h2>
+            <p className="small muted">{t('{0} days since your last workout', returnRamp.daysOff)}</p>
+          </div>
+          <span className="tag acc">{t('Recommended')}</span>
+        </div>
+        <ReturnToTrainingSummary config={returnRamp.recommended.week1} weeks={returnRamp.recommended.weeks} />
+        <div className="rtt-card-actions">
+          <Button size="sm" variant="primary" onClick={() => returnToTrainingSheet({ status: returnRamp })}>{t('Review options')}</Button>
+        </div>
+      </section>
+    )}
+
+    {returnRamp.active && (
+      <section className="card rtt-card" aria-label={t('Return-to-training')}>
+        <div className="rtt-card-head">
+          <div>
+            <h2>{t('Return-to-training · Week {0} of {1}', returnRamp.week, returnRamp.totalWeeks)}</h2>
+            <p className="small muted">{t('{0} days left · saved routines unchanged', returnRamp.daysRemaining)}</p>
+          </div>
+          <Button size="sm" variant="tinted" onClick={() => returnToTrainingSheet({ status: returnRamp })}>{t('Edit')}</Button>
+        </div>
+        <ReturnToTrainingSummary config={returnRamp.config} />
+      </section>
+    )}
 
     <TodayWeekCalendar data-tour="calendar" id="training-calendar" today={today} weekOffset={weekOffset} onWeekOffsetChange={setWeekOffset}
       onExpand={homeCalendarSheet} onDay={dayOverrideSheet} getDayState={weekDayState}>

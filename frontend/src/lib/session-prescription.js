@@ -1,12 +1,14 @@
 import { applyIntensifierPlan, buildSets, modeOf, rerampWarmups } from './history.js'
 import { applyPrescription, loadingStepFor, nextPrescription, sessionsFor } from './progression.js'
 import { applyTrainingPlan, backoffRepsFor, backoffWeightFor, deloadStatus, deloadTargetFor, repBounds, withBackoffRepsMode } from './training-plan.js'
+import { applyReturnPlanToSets, returnTargetFor, returnToTrainingStatus } from './return-to-training.js'
 import { isWarmupRow, nextDropWeight } from './workout-model.js'
 
 const keepWeightPlan = (prescription, weight, why) => ({ policy: prescription.policy, kind: 'hold', weight, why: [why] })
 
 /** Build a new exercise without applying a suggested load increase before consent. */
-export function buildSessionExercise(S, cfg, routine = null, { deload = deloadStatus(S), freestyle = false } = {}) {
+export function buildSessionExercise(S, cfg, routine = null, { deload = deloadStatus(S), returnRamp = returnToTrainingStatus(S), freestyle = false } = {}) {
+  const rampActive = !deload.active && !!returnRamp?.active
   let prescription = freestyle ? null : nextPrescription(S, cfg, routine)
   const previous = prescription?.kind === 'up' && Number(prescription.weight) > 0
     ? sessionsFor(S, cfg.id, cfg).filter(session => session.mode === modeOf(cfg)).at(-1) : null
@@ -21,7 +23,7 @@ export function buildSessionExercise(S, cfg, routine = null, { deload = deloadSt
         ? { why: [...prescription.why.slice(0, 3), reps] } : {}) }
     }
   }
-  const pending = !deload.active && previous && prescription.weight > previous.weight
+  const pending = !deload.active && !rampActive && previous && prescription.weight > previous.weight
   const loadProgression = pending ? {
     status: 'pending', previousWeight: previous.weight, nextWeight: prescription.weight,
     prescription,
@@ -32,15 +34,19 @@ export function buildSessionExercise(S, cfg, routine = null, { deload = deloadSt
   const step = loadingStepFor(cfg, S.unit)
   const rows = buildSets(S, cfg, { step, ...(freestyle ? { preferLast: true } : {}) })
   const prescribed = freestyle ? rows : applyPrescription(rows, plan, step)
-  const target = deloadTargetFor(withBackoffRepsMode(cfg, S), deload)
-  const plannedSets = applyIntensifierPlan(applyTrainingPlan(prescribed, target, step, deload), target)
+  const baseTarget = deloadTargetFor(withBackoffRepsMode(cfg, S), deload)
+  const target = rampActive ? returnTargetFor(baseTarget, returnRamp) : baseTarget
+  const baseSets = applyIntensifierPlan(applyTrainingPlan(prescribed, target, step, deload), target)
+  const plannedSets = rampActive ? applyReturnPlanToSets(baseSets, target, step, returnRamp) : baseSets
   // Keep each editable drop's baseline with that drop. Rows and drops can be
   // inserted/removed before consent, and converting units changes rounding.
   const sets = loadProgression ? plannedSets.map(row => Array.isArray(row.drops)
     ? { ...row, drops: row.drops.map(drop => ({ ...drop, progressionWeight: drop.w })) } : row) : plannedSets
   const shownPlan = deload.active
     ? { kind: 'deload', why: ['Deload session — load, working sets and effort are reduced for recovery.'] }
-    : plan
+    : rampActive
+      ? { kind: 'return', why: ['Return-to-training week {0} of {1} — reduced volume and load to rebuild tolerance safely.', returnRamp.week, returnRamp.totalWeeks] }
+      : plan
   return { id: cfg.id, ...(cfg.sg ? { sg: cfg.sg } : {}), target, plan: shownPlan, sets, ...(loadProgression ? { loadProgression } : {}) }
 }
 

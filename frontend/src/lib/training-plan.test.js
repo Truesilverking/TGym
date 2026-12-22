@@ -207,6 +207,10 @@ describe('Back-off target invariants', () => {
     expect(backoffWeightFor(null,cfg)).toBeNull()
     expect(backoffWeightFor(0,cfg)).toBe(0)
     expect(backoffWeightFor(1.5,{backoffPct:1},2.5)).toBe(0)
+    // Strict-reduction guard: rounding must never collapse Back-off onto Top load.
+    expect(backoffWeightFor(50,{backoffPct:10},10)).toBe(40)
+    expect(backoffWeightFor(150,{backoffPct:10},10)).toBe(140)
+    expect(backoffWeightFor(140,{backoffPct:10},10)).toBe(130)
   })
 })
 

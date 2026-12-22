@@ -15,7 +15,7 @@ vi.mock('../views/Nutrition.jsx',()=>({default:()=> <Probe id="nutrition"/>}))
 vi.mock('../views/Stats.jsx',()=>({default:()=> <Probe id="analytics"/>}))
 vi.mock('../views/Records.jsx',()=>({default:()=> <Probe id="records"/>}))
 vi.mock('../views/History.jsx',()=>({default:()=> <Probe id="history"/>}))
-vi.mock('../views/ProgressReport.jsx',()=>({default:()=> <Probe id="report"/>}))
+vi.mock('../views/ProgressInsights.jsx',()=>({default:()=> <Probe id="report"/>}))
 vi.mock('./StatsSections.jsx',()=>({default:()=> <button data-stats-control>Sections</button>}))
 
 let host,root,navigate,before,raw,frames,frameId
@@ -90,7 +90,7 @@ it('shows only the Stats position above the section while preserving its accessi
   ['/stats?section=bodyweight','Body Weight','2 / 5','analytics'],
   ['/records','Personal records','3 / 5','records'],
   ['/history','History','4 / 5','history'],
-  ['/progress','Progress Report','5 / 5','report'],
+  ['/progress','Progress Analysis','5 / 5','report'],
  ]
  for(const [route,label,position,id] of positions){
   await go(route)

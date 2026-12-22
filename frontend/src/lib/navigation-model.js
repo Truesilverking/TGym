@@ -6,7 +6,7 @@ export const MODULES = [
   { id:'nutrition', label:'Nutrition', icon:'fork', to:'/nutrition' },
   { id:'stats', label:'Stats', icon:'chart', to:'/stats' },
 ]
-export const STATS_EXTRA_PAGES = [['records','Personal records'],['workout-history','History'],['report','Progress Report']]
+export const STATS_EXTRA_PAGES = [['records','Personal records'],['workout-history','History'],['report','Progress Analysis']]
 export const STATS_PAGES = [...STATS_VIEW_SECTIONS, ...STATS_EXTRA_PAGES]
 const pageIds = STATS_PAGES.map(([id]) => id)
 export const statsPageTarget = id => id === 'records' ? '/records' : id === 'workout-history' ? '/history' : id === 'report' ? '/progress' : '/stats?section=' + encodeURIComponent(id)

@@ -3,7 +3,7 @@ import { compareBody } from '../lib/body-report.js'
 import MeasurementBodyMap from './MeasurementBodyMap.jsx'
 import { measurementNumber, measurementDeltaPresentation } from '../lib/measurement-display.js'
 import LineChart from './LineChart.jsx'
-import '../views/ProgressReport.css'
+import './ProgressBody.css'
 import { t } from '../lib/i18n.js'
 import { fmtDate, fmtNum } from '../lib/format.js'
 

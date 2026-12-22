@@ -36,7 +36,7 @@ afterEach(async () => {
   vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals()
 })
 const mount = async () => { await act(async () => { root.render(<App />) }) }
-const button = text => [...host.querySelectorAll('button')].find(el => el.textContent.trim() === text)
+const button = text => [...host.querySelectorAll('button')].find(el => el.textContent.trim() === text || el.getAttribute('aria-label') === text)
 async function click(text) {
   const target = button(text)
   expect(target, `Missing button: ${text}`).toBeTruthy()

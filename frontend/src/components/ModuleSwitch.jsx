@@ -13,7 +13,7 @@ export const PROGRESS_VIEWS = [
   { to: '/body', icon: 'scale', label: 'Body' },
   { to: '/records', icon: 'trophy', label: 'PRs', name: 'Personal records' },
   { to: '/history', icon: 'history', label: 'History', tour: 'history' },
-  { to: '/progress', icon: 'chartLine', label: 'Report', name: 'Progress Report' },
+  { to: '/progress', icon: 'chartLine', label: 'Analysis', name: 'Progress Analysis' },
 ]
 
 // Each view passes its own route as `current`, so the switch needs no router context:

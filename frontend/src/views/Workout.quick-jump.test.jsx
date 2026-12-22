@@ -12,7 +12,6 @@ import { bindUI } from '../components/ui.jsx'
 vi.mock('../lib/sound.js', () => ({ playAppSound: vi.fn(), vibrate: vi.fn() }))
 vi.mock('../lib/api.js', async original => ({ ...await original(), api: vi.fn(async () => ({})), setRemoteAuth: vi.fn() }))
 vi.mock('../lib/web-state.js', () => ({ loadWebState: async () => null, saveWebState: async () => true }))
-vi.mock('../lib/spotifree-sync.js', async original => ({ ...await original(), launchSpotifree: vi.fn() }))
 vi.mock('../lib/i18n.js', async original => ({ ...await original(), t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]) }))
 
 let host, root

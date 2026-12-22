@@ -49,17 +49,27 @@ function start() {
 }
 
 it.each([['accept', 'accepted', [105, 95, 95]], ['decline', 'declined', [100, 90, 90]]])(
-  'asks before increasing and persists the %s decision with dependent loads', (choice, status, weights) => {
+  'asks in a blocking overlay before increasing and persists the %s decision with dependent loads', (choice, status, weights) => {
     start()
     const history = structuredClone(state().workouts), routines = structuredClone(state().routines)
     expect(state().active.entries[0].sets.map(row => row.w)).toEqual([100, 90, 90])
+    const dialog = host.querySelector('dialog.load-progression-dialog')
+    expect(dialog).toBeTruthy()
+    expect(dialog.hasAttribute('open')).toBe(true)
+    expect(dialog.getAttribute('closedby')).toBe('none')
     expect(host.querySelector('.load-progression-choice').textContent).toContain('Ready to increase the weight?')
+    expect(host.querySelector('.load-progression-choice').textContent).not.toContain('Completed sets and manual entries stay as logged.')
+    const cancelEvent = new Event('cancel', { cancelable: true })
+    dialog.dispatchEvent(cancelEvent)
+    expect(cancelEvent.defaultPrevented).toBe(true)
+    expect(host.querySelector('.workout-exercise-jump').disabled).toBe(true)
     reopen()
     expect(state().active.entries[0].loadProgression.status).toBe('pending')
     act(() => host.querySelector(`[data-load-choice="${choice}"]`).click())
     expect(state().active.entries[0].loadProgression.status).toBe(status)
     expect(state().active.entries[0].sets.map(row => row.w)).toEqual(weights)
     expect(host.querySelector('.load-progression-choice')).toBeNull()
+    expect(host.querySelector('.workout-exercise-jump').disabled).toBe(false)
     reopen()
     expect(state().active.entries[0].loadProgression.status).toBe(status)
     expect(state().active.entries[0].sets.map(row => row.w)).toEqual(weights)

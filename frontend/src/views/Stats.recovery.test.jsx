@@ -29,7 +29,7 @@ vi.mock('../store/useStore.js', () => ({
   useStore: selector => selector({ S: mocks.S }),
 }))
 vi.mock('../sheets.jsx', () => ({
-  bwSheet: () => {}, goalSheet: () => {}, measurementsSheet: () => {}, heightSheet: () => {}, sessionTimingSheet: () => {}, inBodySheet: () => {}, confirmSheet: () => {}, workoutDetailSheet: () => {},
+  bwSheet: () => {}, bwHistorySheet: () => {}, goalSheet: () => {}, measurementsSheet: () => {}, heightSheet: () => {}, sessionTimingSheet: () => {}, inBodySheet: () => {}, confirmSheet: () => {}, workoutDetailSheet: () => {},
   WorkoutRow: () => React.createElement('div'), bwDeltaColor: () => 'inherit',
 }))
 vi.mock('../components/LineChart.jsx', () => ({ default: () => React.createElement('div') }))
@@ -199,7 +199,7 @@ it('opens the existing multi-report selector from one circular download control 
  const buttons=container.querySelectorAll('.hdr button.iconbtn[aria-label="Export Reports"]')
  expect(buttons).toHaveLength(1)
  expect(container.querySelector('[aria-label="Export Stats report"]')).toBeNull()
- expect(container.querySelector('[aria-label="Progress Report"]')).not.toBeNull()
+ expect(container.querySelector('[aria-label="Progress Analysis"]')).not.toBeNull()
  expect(container.querySelector('[aria-label="Print / Save as PDF"]')).not.toBeNull()
  expect(container.querySelector('[aria-label="History"]')).not.toBeNull()
  expect(container.querySelector('[aria-label="InBody history"]')).not.toBeNull()

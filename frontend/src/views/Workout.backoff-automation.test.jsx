@@ -111,3 +111,45 @@ it.each([true, false])('starts the next routine with automatic loads after sessi
   expect(rows().map(row => row.w)).toEqual([150,135,135])
   expect(state().workouts).toEqual([...priorHistory, finished])
 })
+
+it('recalculates lb Back-off sets both up and down (150 -> 140 -> 130 -> 150) and keeps reduced weight next session', () => {
+  start({ unit: 'lb', cfg: { weight: 150, inc: 10, loadingStep: 10, backoffPct: 10, prog: 'off' } })
+  expect(rows().map(row => row.w)).toEqual([150, 140, 140])
+
+  type('Weight (lb)', 0, '140')
+  expect(rows().map(row => row.w)).toEqual([140, 130, 130])
+
+  type('Weight (lb)', 0, '130')
+  expect(rows().map(row => row.w)).toEqual([130, 120, 120])
+
+  type('Weight (lb)', 0, '150')
+  expect(rows().map(row => row.w)).toEqual([150, 140, 140])
+
+  // Step down via minus button on Top set: 150 -> 140 immediately updates Back-off to 130
+  act(() => {
+    const minus = host.querySelector('[data-workout-set="0-0"] button[aria-label="Decrease"]')
+    expect(minus).toBeTruthy()
+    minus.click()
+  })
+  expect(rows().map(row => row.w)).toEqual([140, 130, 130])
+
+  // Confirming working weight 140 at finish persists honest next-session default 140 -> 130
+  act(() => {
+    useStore.getState().update(S => {
+      S.exWeights['0025'] = { w: 140, d: '2026-11-02' }
+      S.active.entries[0].sets.forEach(row => { row.done = true; row.doneAt = Date.now() })
+    })
+    doFinishWorkout({ silent: true })
+  })
+  act(() => { vi.advanceTimersByTime(24 * 60 * 60 * 1000); beginWorkout('routine-kept', 180) })
+  expect(rows().map(row => row.w)).toEqual([140, 130, 130])
+})
+
+it('uses default 5 lb step on minus click and keeps Back-off strictly below Top', () => {
+  start({ unit: 'lb', cfg: { weight: 150, loadingStep: 10, backoffPct: 10, prog: 'off' } })
+  expect(rows().map(row => row.w)).toEqual([150, 140, 140])
+  act(() => {
+    host.querySelector('[data-workout-set="0-0"] button[aria-label="Decrease"]').click()
+  })
+  expect(rows().map(row => row.w)).toEqual([145, 130, 130])
+})

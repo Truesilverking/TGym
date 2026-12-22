@@ -15,7 +15,7 @@ import {sessionTiming} from '../lib/workout-time.js'
 import {setNav} from '../lib/nav.js'
 
 vi.mock('../sheets.jsx', () => ({
-  bwSheet: () => {}, goalSheet: () => {}, measurementsSheet: () => {}, heightSheet: () => {},
+  bwSheet: () => {}, bwHistorySheet: () => {}, goalSheet: () => {}, measurementsSheet: () => {}, heightSheet: () => {},
   sessionTimingSheet: () => {}, inBodySheet: () => {}, confirmSheet: () => {}, workoutDetailSheet: () => {},
   WorkoutRow: ({ w }) => React.createElement('div', null, w.name), bwDeltaColor: () => 'inherit',
 }))

@@ -1,4 +1,3 @@
-import { emitWorkoutFinish } from './lib/spotifree-sync.js'
 import { clearWorkoutNotification } from './lib/workout-notification.js'
 import DailyPlan, { ScheduleEditor } from './components/DailyPlan.jsx'
 import { dailyPlan, nextDailyRoutine, routineIds, loggedWorkouts } from './lib/daily-plan.js'
@@ -6,9 +5,13 @@ import { ActivityMetrics, openActivityEditor } from './components/Activities.jsx
 import { statisticsState } from './lib/training-history.js'
 import { fmtScheduledDate } from './lib/format.js'
 import TrainingPauseCard from './components/TrainingPauseCard.jsx'
+import ReturnToTrainingModal from './components/ReturnToTrainingModal.jsx'
+import { returnToTrainingStatus } from './lib/return-to-training.js'
 import { isTrainingPaused } from './lib/training-pause.js'
 import MetricFields from './components/MetricFields.jsx'
 import { upsertBodyRecord, parseMetrics, validMeasurementDate, recordHeight } from './lib/body-records.js'
+import { addBodyWeightSample, updateBodyWeightDay, deleteBodyWeightDay } from './lib/bodyweight-history.js'
+import BodyWeightHistorySheet from './components/BodyWeightHistorySheet.jsx'
 import MeasurementReminders from './components/MeasurementReminders.jsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useStore } from './store/useStore.js'
@@ -49,7 +52,7 @@ import { parseImport, mergeImport } from './lib/import-csv.js'
 import { buildPlanBundle, parsePlan, mergePlan, printPlan } from './lib/plan-share.js'
 import RoutineExchange from './components/RoutineExchange.jsx'
 import { estimate1RM, best1RM, is1RMRecord, REP_CAP } from './lib/onerm.js'
-import { policyFor, defaultIncrement, POLICIES_FOR, POLICY_NAME, POLICY_DESC, MAX_BW_SETS } from './lib/progression.js'
+import { policyFor, defaultIncrement, loadingStepFor, POLICIES_FOR, POLICY_NAME, POLICY_DESC, MAX_BW_SETS } from './lib/progression.js'
 import { buildSessionExercise } from './lib/session-prescription.js'
 import { dailyWeightForWorkout } from './lib/bodyweight-workout.js'
 import { syncHealthConnectWeight } from './lib/health/health-connect-weight-connection.js'
@@ -60,7 +63,7 @@ import { GUIDED_PLANS, createGuidedPlan } from './lib/guided-plans.js'
 import { saveImportUndo } from './lib/import-undo.js'
 import { MEASURE_FIELDS, measurementValue } from './lib/stats-insights.js'
 import { sessionTimingSummary } from './lib/stats-insights.js'
-import { withBackoffRepsMode, backoffRepOffsetFor, calendarDeload, deloadStatus, repRangeEnabled, streakTier, trainingStreak, targetRirRangeFor } from './lib/training-plan.js'
+import { withBackoffRepsMode, backoffRepOffsetFor, backoffWeightFor, calendarDeload, deloadStatus, repRangeEnabled, streakTier, trainingStreak, targetRirRangeFor } from './lib/training-plan.js'
 import { weightStepFor, LB_PER_KG } from './lib/unit-conversion.js'
 import Heatmap from './components/Heatmap.jsx'
 import LineChart from './components/LineChart.jsx'
@@ -138,16 +141,17 @@ export const guidedPlansSheet = () => ui().openSheet(close => <GuidedPlans close
 
 /* ============================ weight picker (shared: body weight + goal) ============================ */
 /* ============================ body weight ============================ */
-function BwSheet({ required, onDone, close, initialDate }) {
+function BwSheet({ required, onDone, close, initialDate, editEntry = null, editSample = null }) {
   const st = useStore(s => s.S)
   const unit = st.unit
   const entryUnit = useRef(unit)
+  const isEditing = !!editEntry
   const bw = lastBW(st)
-  const [date, setDate] = useState(initialDate || todayISO())
-  const [v, setV] = useState(bw ? Number(bw.w) : 70)
+  const [date, setDate] = useState(editEntry?.d || initialDate || todayISO())
+  const [v, setV] = useState(editSample ? Number(editSample.w) : editEntry ? Number(editEntry.w) : bw ? Number(bw.w) : 70)
   const [weightValid, setWeightValid] = useState(true)
   const pickerDraft = useRef(null)
-  const reading = useRef({id:uid(),t:Date.now()})
+  const reading = useRef({id:editSample?.id || uid(),t:editSample?.t || Date.now()})
   const mounted = useRef(true)
   useEffect(()=>{ mounted.current=true; return()=>{ mounted.current=false } },[])
   const [saving, setSaving] = useState(false)
@@ -169,30 +173,30 @@ function BwSheet({ required, onDone, close, initialDate }) {
     setSaving(true)
     try {
     await useStore.getState().updateAtomic(s => {
-      const iso = date
-      const ex = s.bodyweight.find(b => b.d === iso)
-      if (ex) {
-        const samples = Array.isArray(ex.samples) && ex.samples.length ? ex.samples : [{ w: ex.w, t: ex.t ?? Date.now() }]
-        const sample={...reading.current,w:n},index=samples.findIndex(x=>x?.id===sample.id)
-        if(index>=0)samples[index]=sample;else samples.push(sample)
-        ex.samples = samples
-        const values = samples.map(x=>Number(x?.w)).filter(value=>Number.isFinite(value)&&value>0)
-        const average = values.reduce((mean,value,index)=>mean+(value-mean)/(index+1),0)
-        ex.w = Number.isFinite(average*10) ? Math.round(average*10)/10 : average; ex.t = Date.now()
-      } else s.bodyweight.push({ d: iso, w: n, t: Date.now(), samples: [{...reading.current,w:n}] })
-      s.bodyweight.sort((a, b) => (a.d < b.d ? -1 : 1))
+      if (isEditing) {
+        s.bodyweight = updateBodyWeightDay(s.bodyweight, {
+          originalDate: editEntry.d,
+          date,
+          weight: n,
+          sampleId: editSample ? editSample.id : null,
+          t: Date.now(),
+          newId: reading.current.id,
+        })
+      } else {
+        s.bodyweight = addBodyWeightSample(s.bodyweight, { id: reading.current.id, date, weight: n, t: Date.now() })
+      }
     })
     if(!required)await useStore.getState().flushPersistence()
     if(!mounted.current)return
     close()
-    if (onDone) onDone(n); else toast(t('Weight saved'))
+    if (onDone) onDone(n); else toast(t(isEditing ? 'Weight updated' : 'Weight saved'))
     } catch { savingWeight.current = false; toast(t('Could not save. Check available storage and try again.')) } finally {setSaving(false)}
   }
   const recent = useMemo(() => [...st.bodyweight].reverse().slice(0, 3), [st.bodyweight])
-  const recordedDate = useMemo(() => st.bodyweight.some(b => b.d === date), [st.bodyweight, date])
-  const delEntry = d => update(s => { s.bodyweight = s.bodyweight.filter(b => b.d !== d) })
+  const recordedDate = useMemo(() => !isEditing && st.bodyweight.some(b => b.d === date), [st.bodyweight, date, isEditing])
+  const delEntry = d => update(s => { s.bodyweight = deleteBodyWeightDay(s.bodyweight, d) })
   return <>
-    <h3>{required ? t('Quick check-in') : t('Log body weight')}</h3><Button size="sm" onClick={() => measurementRemindersSheet('weight')}>{t('Measurement reminder')}</Button>
+    <h3>{required ? t('Quick check-in') : t(isEditing ? 'Edit body weight' : 'Log body weight')}</h3><Button size="sm" onClick={() => measurementRemindersSheet('weight')}>{t('Measurement reminder')}</Button>
     {required && <div className="muted small">{t('Log your weight once today. TGym reuses it for your workouts that day.')}</div>}
     {!required && <label className="field-label">{t('Date')}<input className="field" aria-label={t('Date')} type="date" max={todayISO()} value={date} onChange={e=>setDate(e.target.value)}/></label>}
     {recordedDate && <p className="small muted">{t('This reading will be added to the daily average.')}</p>}
@@ -203,15 +207,18 @@ function BwSheet({ required, onDone, close, initialDate }) {
       <div style={{ height: 8 }} /><Button variant="ghost" className="dim" disabled={saving} onClick={() => { if(savingWeight.current)return; savingWeight.current=true; close(); onDone && onDone(null) }}>{t('Start without weighing in')}</Button>
       <div style={{ height: 2 }} /><Button variant="ghost" className="dim" icon="reset" disabled={saving} onClick={() => { if(savingWeight.current)return; savingWeight.current=true; close(); nav('/workout') }}>{t('Choose a different workout')}</Button>
     </>}
-    {!required && recent.length > 0 && <>
+    {!required && !isEditing && recent.length > 0 && <>
       <h4 className="sec">{t('Recent weigh-ins')}</h4>
       <div className="list" style={{ gap: 0 }}>
         {recent.map(b => <div key={b.d} className="row between" style={{ padding: '9px 2px', borderBottom: '1px solid var(--sep)' }}>
           <span className="small muted">{fmtDate(b.d, true)}</span>
-          <span className="row" style={{ gap: 12 }}><b>{fmtWeight(b.w)} {unit}</b>
+          <span className="row" style={{ gap: 8 }}><b>{fmtWeight(b.w)} {unit}</b>
+            <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 14 }} onClick={() => { close(); bwSheet({ editEntry: b }) }} aria-label={t('Edit')}><Icon name="pencil" /></button>
             <button className="iconbtn" style={{ width: 32, height: 30, borderRadius: 8, fontSize: 15, color: 'var(--red)' }} onClick={() => delEntry(b.d)} aria-label="delete"><Icon name="trash" /></button></span>
         </div>)}
       </div>
+      <div style={{ height: 10 }} />
+      <Button size="sm" icon="history" onClick={() => { close(); bwHistorySheet() }}>{t('View full history')}</Button>
     </>}
   </>
 }
@@ -221,6 +228,16 @@ export function bwSheet(opts = {}) {
   const { onClose, ...props } = opts
   const h = ui().openSheet(close => <BwSheet {...props} close={close} />, { onClose })
   return h
+}
+export function bwHistorySheet() {
+  return ui().openSheet(() => (
+    <BodyWeightHistorySheet
+      onAdd={() => bwSheet()}
+      onEdit={(entry, sample = null) => bwSheet({ editEntry: entry, editSample: sample })}
+      onConfirm={confirmSheet}
+      deltaColor={bwDeltaColor}
+    />
+  ))
 }
 
 function MeasurementsSheet({ existing, close, focusMetric, initialDate }) {
@@ -1116,6 +1133,12 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, initial }) {
           <Stepper label={t('Back-off sets')} value={c.backoffSets || 2} step={1} decimal={false} onChange={v => setC(x => ({ ...x, backoffSets: Math.max(1, v) }))} />
           <Stepper label={t('Load reduction (%)')} value={c.backoffPct || 10} step={5} decimal={false} onChange={v => setC(x => ({ ...x, backoffPct: Math.max(1, Math.min(50, v)) }))} />
         </div>
+        {c.weight > 0 && (() => {
+          const previewBackoff = backoffWeightFor(c.weight, c, loadingStepFor({ ...c, id: ex.id }, st.unit))
+          return previewBackoff != null ? <div className="small muted" style={{ marginBottom: 8 }}>
+            {t('Top: {0} → Back-off: {1} (−{2}%)', `${fmtWeight(c.weight)} ${st.unit}`, `${fmtWeight(previewBackoff)} ${st.unit}`, c.backoffPct || 10)}
+          </div> : null
+        })()}
         <div className="sect-b" style={{ marginBottom: 8 }}><Row icon="repeat" iconTint="var(--blue)" title={t('Automatic back-off reps')} subtitle={t('Back-off reps follow the latest Top Set.')}>
           <Switch checked={c.autoBackoffReps !== false} onChange={v => setC(x => ({ ...x, autoBackoffReps: v }))} />
         </Row></div>
@@ -1745,12 +1768,27 @@ export function WorkoutRow({ w, onClick }) {
 
 /* ============================ workout lifecycle ============================ */
 let startingWorkoutDecision = null
-export function startFlow(routineId, { skipWeightSync = false } = {}) {
+export function returnToTrainingSheet({ status, onContinue } = {}) {
+  return ui().openSheet(close => <ReturnToTrainingModal status={status} onContinue={onContinue} onClose={close} />)
+}
+
+export function startFlow(routineId, { skipWeightSync = false, skipReturnPrompt = false } = {}) {
   useStore.getState().reconcileActiveClock()
   if (S().active) {nav('/workout');return}
   if (routineId === undefined) routineId = nextDailyRoutine(S(),todayISO())?.id || null
   if(isTrainingPaused(S(),todayISO())) return ui().openSheet(close=><TrainingPauseCard onSaved={close} />)
   if (startingWorkoutDecision && ui().sheets.some(sheet=>sheet.id===startingWorkoutDecision.id)) return startingWorkoutDecision
+  const returnStatus = !skipReturnPrompt ? returnToTrainingStatus(S(), todayISO()) : { promptDue: false }
+  if (returnStatus.promptDue) {
+    startingWorkoutDecision = ui().openSheet(close => (
+      <ReturnToTrainingModal
+        status={returnStatus}
+        onClose={close}
+        onContinue={() => startFlow(routineId, { skipWeightSync, skipReturnPrompt: true })}
+      />
+    ), { onClose: () => { startingWorkoutDecision = null } })
+    return startingWorkoutDecision
+  }
   const todayWeight = dailyWeightForWorkout(S())
   if (todayWeight != null) {
     try { beginWorkout(routineId, todayWeight) }
@@ -1789,11 +1827,12 @@ export function beginWorkout(routineId, bw) {
   // Suggested load increases remain pending at the previous weight until the athlete
   // explicitly accepts them inside the exercise. Each decision travels with the session.
   const deload = deloadStatus(st)
-  const entries = (r ? r.ex : []).map(cfg => buildSessionExercise(st, cfg, r, { deload }))
+  const returnRamp = !deload.active ? returnToTrainingStatus(st) : { active: false }
+  const entries = (r ? r.ex : []).map(cfg => buildSessionExercise(st, cfg, r, { deload, returnRamp }))
   const daily = dailyPlan(st,todayISO()), dailyIndex = daily.items.findIndex(item=>item.id===routineId)
   update(s => {
     if (s.daySkipped?.[todayISO()]) s.daySkipped[todayISO()] = routineIds(s.daySkipped[todayISO()]).filter(id=>id!==routineId)
-    s.active = { sessionOrigin:startSessionOrigin(r?.id), dailyPlanIndex:dailyIndex, dailyPlanTotal:daily.total, id: uid(), d: todayISO(), start: Date.now(), routineId:r?.id || null, name: r ? r.name : t('Freestyle'), bw: bw || null, unit: st.unit, bwUnit: st.unit, cur: 0, deload: deload.active, entries }
+    s.active = { sessionOrigin:startSessionOrigin(r?.id), dailyPlanIndex:dailyIndex, dailyPlanTotal:daily.total, id: uid(), d: todayISO(), start: Date.now(), routineId:r?.id || null, name: r ? r.name : t('Freestyle'), bw: bw || null, unit: st.unit, bwUnit: st.unit, cur: 0, deload: deload.active, ...(returnRamp.active ? { returnRamp: true } : {}), entries }
   })
   useUI.getState().stopRest()
   nav('/workout')
@@ -1810,7 +1849,7 @@ function TopWeight({ entryIdx, close }) {
   const ex = entry && EXIDX[entry.id]
   const maxSet = entry ? Math.max(0, ...entry.sets.filter(s => s.done && !isWarmupRow(s)).map(s => s.w || 0)) : 0
   const prevBest = entry ? Math.max((st.exWeights[entry.id] || {}).w || 0, bestWeightFor(st, entry.id)) : 0
-  const [v, setV] = useState(entry ? (Math.max(maxSet, prevBest) || entry.target.weight || 0) : 0)
+  const [v, setV] = useState(entry ? (maxSet || prevBest || entry.target.weight || 0) : 0)
   const pickerDraft = useRef(null)
   const [weightValid, setWeightValid] = useState(true)
   const identity = useRef({ workout:A?.id, exercise:entry?.id, unit:st.unit })
@@ -1831,7 +1870,7 @@ function TopWeight({ entryIdx, close }) {
     update(s => {
       s.active.entries[entryIdx].topW = n
       const cur = s.exWeights[entry.id]
-      s.exWeights[entry.id] = { w: Math.max(n, cur ? cur.w : 0), d: todayISO() }
+      if (n > 0 || !cur) s.exWeights[entry.id] = { w: n, d: todayISO() }
     })
     close()
     if (advance && unitDone) {
@@ -1841,7 +1880,7 @@ function TopWeight({ entryIdx, close }) {
   }
   return <>
     <h3 className="capitalize row" style={{ gap: 8 }}><Icon name="checkCircle" style={{ color: 'var(--acc)' }} />{t('{0} done', exerciseNameFor(ex, { entry, routineId: A.routineId }))}</h3>
-    <div className="muted small">{t('Confirm the weight you worked with — your highest becomes the default next time.')}{!unitDone && unit.length > 1 ? ' ' + t('Then finish the superset partner.') : ''}</div>
+    <div className="muted small">{t('Confirm the weight you worked with — it becomes the default next time.')}{!unitDone && unit.length > 1 ? ' ' + t('Then finish the superset partner.') : ''}</div>
     <BodyWeightPicker ref={pickerDraft} value={v} onChange={setV} unit={st.unit} label={t('Weight')} min={0} max={Number.MAX_SAFE_INTEGER} precision={6} onValidityChange={setWeightValid} />
     <div style={{ height: 10 }} />
     {prevBest > 0 ? <div className="small dim" style={{ textAlign: 'center', marginBottom: 12 }}>{t('Previous best:')} {fmtWeight(prevBest)} {st.unit}{maxSet > prevBest && <span style={{ color: 'var(--yellow)' }}> — {t('new record!')}</span>}</div> : <div style={{ height: 4 }} />}
@@ -2114,7 +2153,6 @@ export function doFinishWorkout(options = {}) {
     saved = true
   })
   if (!saved) return
-  if (hasWorkoutActivity(w)) emitWorkoutFinish(w)
   useStore.getState().autoBackupNow()
   useUI.getState().stopRest()
   useUI.getState().stopWork()

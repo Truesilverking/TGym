@@ -26,6 +26,15 @@
   padding: 6px 12px;
 }
 
+.bodyweight-chart-card .bw-card-history {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: var(--hair) solid var(--sep);
+}
+
 .bodyweight-chart-card .bw-card-kpi {
   display: flex;
   align-items: baseline;

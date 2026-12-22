@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { setLang, originalExerciseNameFor } from '../lib/i18n.js'
-import { EXIDX, registerCustom } from '../lib/exercises.js'
+import { EXIDX, exOr, registerCustom } from '../lib/exercises.js'
 import { bindUI } from '../components/ui.jsx'
 import Modals from '../components/Modals.jsx'
 import Library from './Library.jsx'
@@ -147,7 +147,10 @@ it('updates an already open superset chooser through mode and alias changes', ()
 it('keeps a missing-catalogue exercise original consultable from its active-session details', () => {
   update(S => { S.active.entries[0].id = 'live-orphan'; S.active.entries[0].n = 'Saved session original'; S.exerciseAliases['live-orphan'] = 'Session nickname' })
   mount(<Workout />)
-  act(() => host.querySelector('button[aria-label="Details"]').click())
+  expect(host.querySelector('.exercise-title').textContent).toBe('Session nickname')
+  expect(host.querySelector('button[aria-label="Details"]')).toBeNull()
+  const activeEntry = state().active.entries[0]
+  act(() => exerciseDetailSheet(exOr('live-orphan', activeEntry.n), { entry: activeEntry }))
   const dialog = host.querySelector('[role="dialog"]')
   expect(dialog.querySelector('h3').textContent).toBe('Session nickname')
   expect(dialog.querySelector('.lrow-s').textContent).toBe('Saved session original')

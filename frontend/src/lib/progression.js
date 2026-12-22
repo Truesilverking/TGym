@@ -150,9 +150,9 @@ export function readSession(entry, fallback) {
 export function sessionsFor(S, exId, fallback) {
   const out = []
   ;loggedWorkouts(S).slice().sort((a,b) => String(a.d || '').localeCompare(String(b.d || '')) || (Number(a.start) || 0) - (Number(b.start) || 0)).forEach(w => {
-    // A planned deload is recovery work, not a failed attempt at the normal prescription.
-    // Excluding it prevents the reduced load/volume from triggering a stall or another deload.
-    if (w.deload) return
+    // A planned deload or return-to-training ramp-in is recovery/re-acclimation work,
+    // not a failed attempt at the normal prescription.
+    if (w.deload || w.returnRamp) return
     const entry = (w.entries || []).find(e => e.id === exId)
     if (entry && (entry.sets || []).some(s => s.done && !isWarmupRow(s))) out.push({ d: w.d, ...readSession(entry, fallback) })
   })

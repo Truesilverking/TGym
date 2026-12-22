@@ -10,7 +10,7 @@ import Nutrition from '../views/Nutrition.jsx'
 import Stats from '../views/Stats.jsx'
 import Records from '../views/Records.jsx'
 import History from '../views/History.jsx'
-const ProgressReport = lazy(() => import('../views/ProgressReport.jsx'))
+const ProgressInsights = lazy(() => import('../views/ProgressInsights.jsx'))
 import StatsSections from './StatsSections.jsx'
 import StatsHeader from './StatsHeader.jsx'
 import SwipeNavigation from './SwipeNavigation.jsx'
@@ -37,7 +37,7 @@ function StatsHub() {
     </div>
     <div className="stats-hub-content" data-stats-motion>
     <RetainedPages active={kind} pages={[
-      ['analytics',<Stats standaloneControl={false} hideHeader headerExportRef={filters}/>],['records',<Records />],['history',<History />],['report',<Suspense fallback={<div className="narrow route-loading" aria-busy="true"><span>{t('Loading…')}</span></div>}><ProgressReport /></Suspense>],
+      ['analytics',<Stats standaloneControl={false} hideHeader headerExportRef={filters}/>],['records',<Records />],['history',<History />],['report',<Suspense fallback={<div className="narrow route-loading" aria-busy="true"><span>{t('Loading…')}</span></div>}><ProgressInsights /></Suspense>],
     ]}/>
     </div>
   </div>

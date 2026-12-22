@@ -11,7 +11,7 @@ import {setLang} from '../lib/i18n.js'
 import {LB_PER_KG} from '../lib/weight-units.js'
 
 const spies=vi.hoisted(()=>({measurement:vi.fn()}))
-vi.mock('../sheets.jsx',()=>({bwSheet:()=>{},goalSheet:()=>{},measurementsSheet:spies.measurement,heightSheet:()=>{},sessionTimingSheet:()=>{},inBodySheet:()=>{},confirmSheet:()=>{},workoutDetailSheet:()=>{},WorkoutRow:()=>null,bwDeltaColor:()=> 'inherit'}))
+vi.mock('../sheets.jsx',()=>({bwSheet:()=>{},bwHistorySheet:()=>{},goalSheet:()=>{},measurementsSheet:spies.measurement,heightSheet:()=>{},sessionTimingSheet:()=>{},inBodySheet:()=>{},confirmSheet:()=>{},workoutDetailSheet:()=>{},WorkoutRow:()=>null,bwDeltaColor:()=> 'inherit'}))
 vi.mock('../components/LineChart.jsx',()=>({default:({points,unit})=><div data-chart-unit={unit} data-chart-points={JSON.stringify(points)}/>}))
 vi.mock('../components/MeasurementBodyMap.jsx',()=>({default:()=>null}))
 vi.mock('../components/BodyMap.jsx',()=>({default:()=>null,BodyMapLegend:()=>null}))

@@ -235,9 +235,14 @@ export function withBackoffRepTargets(cfg = {}) {
 
 export function backoffWeightFor(value, cfg = {}, step = 2.5) {
   if (value == null || !Number.isFinite(Number(value))) return null
+  const top = Math.max(0, Number(value))
   const increment = Number(step) > 0 && Number.isFinite(Number(step)) ? Number(step) : 2.5
-  const raw = Math.max(0, Number(value)) * (1 - clamp(Number(cfg.backoffPct) || 10, 1, 50) / 100)
-  const rounded = Math.min(Math.round(raw / increment), Math.floor(Math.max(0, Number(value)) / increment))
+  const raw = top * (1 - clamp(Number(cfg.backoffPct) || 10, 1, 50) / 100)
+  let rounded = Math.min(Math.round(raw / increment), Math.floor(top / increment))
+  // Prevent rounding from collapsing Back-off weight back onto the Top weight.
+  if (top >= increment && rounded * increment >= top) {
+    rounded = Math.max(0, Math.ceil(top / increment) - 1)
+  }
   return Math.round(rounded * increment * 1000) / 1000
 }
 

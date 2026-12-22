@@ -1,6 +1,6 @@
 import { fmtDate, fmtWeight } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
-import { bwDeltaColor, bwSheet, goalSheet } from '../sheets.jsx'
+import { bwDeltaColor, bwHistorySheet, bwSheet, goalSheet } from '../sheets.jsx'
 import Icon from './Icon.jsx'
 import { Button } from './ui.jsx'
 import './BodyWeightSummaryCard.css'
@@ -10,6 +10,7 @@ export default function BodyWeightSummaryCard({
   id,
   onLog = () => bwSheet(),
   onGoal = goalSheet,
+  onHistory = bwHistorySheet,
   ...rest
 }) {
   const weightRows = [...(S.bodyweight || [])].sort(
@@ -30,9 +31,14 @@ export default function BodyWeightSummaryCard({
         <div className="home-bodyweight-heading-copy">
           <h2 id="home-bodyweight-title" className="body-weight-title">{t('Body Weight')}</h2>
         </div>
-        <Button size="sm" className="home-bodyweight-log" icon="plus" aria-label={t('Log body weight')} onClick={onLog}>
-          {t('Log')}
-        </Button>
+        <div className="home-bodyweight-actions">
+          <button type="button" className="iconbtn home-bodyweight-history" aria-label={t('Weight history')} title={t('Weight history')} onClick={onHistory}>
+            <Icon name="history" />
+          </button>
+          <Button size="sm" className="home-bodyweight-log" icon="plus" aria-label={t('Log body weight')} onClick={onLog}>
+            {t('Log')}
+          </Button>
+        </div>
       </div>
       <div className="home-bodyweight-summary">
         <div className="home-bodyweight-current">

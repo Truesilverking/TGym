@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { fmtDate, fmtWeight } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
-import { bwDeltaColor, bwSheet, goalSheet } from '../sheets.jsx'
+import { bwDeltaColor, bwHistorySheet, bwSheet, goalSheet } from '../sheets.jsx'
 import Icon from './Icon.jsx'
 import LineChart from './LineChart.jsx'
 import { Button, Segmented } from './ui.jsx'
@@ -21,6 +21,7 @@ export default function BodyWeightChartCard({
   id = 'training-bodyweight',
   onLog = () => bwSheet(),
   onGoal = goalSheet,
+  onHistory = bwHistorySheet,
 }) {
   const [range, setRange] = useState(90)
   const titleId = id ? `${id}-title` : undefined
@@ -48,6 +49,15 @@ export default function BodyWeightChartCard({
       <div className="bw-card-head">
         <h2 id={titleId} className="body-weight-title">{t('Body Weight')}</h2>
         <div className="bw-card-actions">
+          <button
+            type="button"
+            className="iconbtn bw-card-history"
+            aria-label={t('Weight history')}
+            title={t('Weight history')}
+            onClick={onHistory}
+          >
+            <Icon name="history" />
+          </button>
           <Button
             size="sm"
             icon="target"

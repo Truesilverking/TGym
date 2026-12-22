@@ -29,3 +29,7 @@ node_modules
 
 # Generated real PCM fixtures for Android audio instrumentation
 frontend/android/app/src/androidTest/assets/audio-audit.json
+
+# Local training science library binaries (kept locally, excluded from public git repo)
+docs/training-library/*.pdf
+docs/training-library/*.xlsx
