@@ -959,26 +959,34 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, initial }) {
       <Segmented className="seg-range" value={mode} onChange={setMode}
         options={[{ value: 'reps', label: t('Reps') }, { value: 'time', label: t('Time') }]} />
     </div>}
-    <div className="row cfgrow" style={{ marginBottom: mode === 'time' ? 8 : 18 }}>
-      {cardio ? <>
+    {cardio ? (
+      <div className="row cfgrow" style={{ marginBottom: 18 }}>
         <Stepper label={t('Intervals')} value={c.sets} step={1} decimal={false} onChange={v => setC(x => ({ ...x, sets: v }))} />
         <Stepper label={t('Minutes')} value={c.min} step={1} decimal={false} onChange={v => setC(x => ({ ...x, min: v }))} />
         <Stepper label={t('Speed (km/h)')} value={c.speed} step={0.5} onChange={v => setC(x => ({ ...x, speed: v }))} />
-      </> : mode === 'time' ? <>
+      </div>
+    ) : mode === 'time' ? <>
+      <div className="row cfgrow" style={{ marginBottom: 10 }}>
         <Stepper label={t('Sets')} value={c.sets} step={1} decimal={false} onChange={v => setC(x => ({ ...x, sets: v }))} />
         <Stepper label={t('Seconds')} value={c.sec} step={5} decimal={false} onChange={v => setC(x => ({ ...x, sec: v }))} />
+      </div>
+      <div className="row cfgrow" style={{ marginBottom: 8 }}>
         <WeightField showLabel label={t('Weight ({0})', st.unit)} unit={st.unit} value={c.weight} step={defaultIncrement(ex.id, st.unit)} onChange={v => setC(x => ({ ...x, weight: v }))} />
-      </> : <>
+      </div>
+    </> : <>
+      <div className="row cfgrow" style={{ marginBottom: !bw ? 10 : 18 }}>
         {/* Rest-pause always trains as exactly two rows — a warm-up at this rep count, then one
             rest-pause work set — so "Sets" has nothing left to mean and only invites a mismatch. */}
         {c.intensifier?.type !== 'restpause' && c.setScheme !== 'topback' &&
           <Stepper label={t('Sets')} value={c.sets} step={1} decimal={false} onChange={v => setC(x => ({ ...x, sets: v }))} />}
         <RepStepper cfg={c} label={t('Reps')} value={c.reps} onChange={v => setC(x => ({ ...x, reps: v }))} />
-        {/* On bodyweight work the weight stepper is the click #32 is about, so it is not here
-            until there is a belt to describe — see the added-weight row below. */}
-        {!bw && <WeightField showLabel label={t('Weight ({0})', st.unit)} unit={st.unit} value={c.weight} step={defaultIncrement(ex.id, st.unit)} onChange={v => setC(x => ({ ...x, weight: v }))} />}
-      </>}
-    </div>
+      </div>
+      {/* On bodyweight work the weight stepper is the click #32 is about, so it is not here
+          until there is a belt to describe — see the added-weight row below. */}
+      {!bw && <div className="row cfgrow" style={{ marginBottom: 18 }}>
+        <WeightField showLabel label={t('Weight ({0})', st.unit)} unit={st.unit} value={c.weight} step={defaultIncrement(ex.id, st.unit)} onChange={v => setC(x => ({ ...x, weight: v }))} />
+      </div>}
+    </>}
     {c.intensifier?.type === 'restpause' && <div className="small dim" style={{ marginTop: -10, marginBottom: 18 }}>
       {t('Rest-pause always trains as one warm-up set at this rep count, then one rest-pause work set — "Sets" is not used.')}
     </div>}

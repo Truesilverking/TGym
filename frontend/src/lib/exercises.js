@@ -144,8 +144,21 @@ const IMG_BASE = ENV.VITE_IMG_BASE || 'img/'
 const GIF_BASE = ENV.VITE_GIF_BASE || 'gif/'
 const mediaSrc = (value, base) => /^(?:data:|https:\/\/)/i.test(String(value || '')) ? value : base + value
 const hdGifFile = value => String(value || '').replace(/^(\d{4})-[A-Za-z0-9]+(\.gif)$/i, '$1$2')
+export const gifMirrorBase = base => {
+  const s = String(base || '')
+  const jsd = s.match(/^https:\/\/cdn\.jsdelivr\.net\/gh\/ThienDuc3112\/exercises@([^/]+)\/(.*)$/i)
+  if (jsd) return `https://raw.githubusercontent.com/ThienDuc3112/exercises/${jsd[1]}/${jsd[2]}`
+  const raw = s.match(/^https:\/\/raw\.githubusercontent\.com\/ThienDuc3112\/exercises\/([^/]+)\/(.*)$/i)
+  if (raw) return `https://cdn.jsdelivr.net/gh/ThienDuc3112/exercises@${raw[1]}/${raw[2]}`
+  return null
+}
 export const imgSrc = ex => mediaSrc(ex?.img, IMG_BASE)
 export const gifSrc = ex => mediaSrc(GIF_BASE.includes('ThienDuc3112/exercises') ? hdGifFile(ex?.gif) : ex?.gif, GIF_BASE)
+export const gifFallbackSrc = ex => {
+  const primary = gifSrc(ex)
+  if (!primary || !/^https?:\/\//i.test(primary)) return null
+  return gifMirrorBase(primary)
+}
 
 // Cardio exercises log time + speed instead of weight × reps.
 export const isCardio = idOrEx => (typeof idOrEx === 'string' ? EXIDX[idOrEx] : idOrEx)?.bp === 'cardio'

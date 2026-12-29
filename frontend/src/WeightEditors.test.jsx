@@ -81,3 +81,22 @@ it('blocks saving a report when its inline mass is invalid, then saves one corre
   expect(useStore.getState().S.inbody).toHaveLength(1)
   expect(useStore.getState().S.inbody[0].weight).toBe(80.25)
 })
+
+it('places the weight field on its own row below Sets & Seconds and Sets & Reps in ExConfig',async()=>{
+  await act(()=>exConfigSheet(exOr('0025'),{sets:3,sec:45,weight:10,bodyweight:false,mode:'time'},vi.fn()))
+  const timeSetsRow=field('Sets').closest('.cfgrow')
+  const timeSecRow=field('Seconds').closest('.cfgrow')
+  const timeWeightRow=field('Weight (kg)').closest('.cfgrow')
+  expect(timeSetsRow).toBe(timeSecRow)
+  expect(timeWeightRow).not.toBe(timeSetsRow)
+  expect(timeSetsRow.compareDocumentPosition(timeWeightRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+  await act(()=>useUI.getState().closeAll())
+  await act(()=>exConfigSheet(exOr('0025'),{sets:3,reps:8,weight:40,bodyweight:false,mode:'reps'},vi.fn()))
+  const repsSetsRow=field('Sets').closest('.cfgrow')
+  const repsRow=field('Reps').closest('.cfgrow')
+  const repsWeightRow=field('Weight (kg)').closest('.cfgrow')
+  expect(repsSetsRow).toBe(repsRow)
+  expect(repsWeightRow).not.toBe(repsSetsRow)
+  expect(repsSetsRow.compareDocumentPosition(repsWeightRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})

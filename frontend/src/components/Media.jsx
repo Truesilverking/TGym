@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { imgSrc, gifSrc } from '../lib/exercises.js'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { imgSrc, gifSrc, gifFallbackSrc } from '../lib/exercises.js'
+import { cacheSupported, peekCachedMediaUrl, resolveExerciseGif, retainMediaUrl, releaseMediaUrl } from '../lib/exercise-media-cache.js'
 import { useStore } from '../store/useStore.js'
 import { t, exerciseNameFor } from '../lib/i18n.js'
 import Icon from './Icon.jsx'
@@ -105,10 +106,43 @@ function usePoster(source, resetKey) {
   return cached || (poster?.resetKey === resetKey && (source == null || poster.source === usableSource) ? poster.value : null)
 }
 
-function MediaImage({src,alt='',className='',...props}) {
- const [failed,setFailed]=useState(null),[retry,setRetry]=useState(0)
- useEffect(()=>{const online=()=>{setFailed(null);setRetry(n=>n+1)};window.addEventListener('online',online);return()=>window.removeEventListener('online',online)},[])
- return src&&failed!==src ? <img {...props} key={src+retry} src={src} alt={alt} className={className} onError={()=>setFailed(src)}/> : <span className={className==='thumb'?'thumb thumb-x':'media-placeholder'} role="img" aria-label={alt||t('Exercises')}><Icon name="dumbbell"/></span>
+function MediaImage({src,fallbackSrc=null,alt='',className='',retryToken=0,onStatusChange,...props}) {
+  const [attempt,setAttempt]=useState({key:'',index:0})
+  const [loadedKey,setLoadedKey]=useState('')
+  const [onlineRetry,setOnlineRetry]=useState(0)
+  const imgRef=useRef(null)
+  const cycleKey=`${src||''}|${fallbackSrc||''}|${retryToken}|${onlineRetry}`
+  const candidates=[src,fallbackSrc&&fallbackSrc!==src?fallbackSrc:null].filter(Boolean)
+  const step=attempt.key===cycleKey?attempt.index:0
+  const activeSrc=candidates[step]||null
+  const failed=candidates.length===0||step>=candidates.length
+  const loaded=!failed&&loadedKey===cycleKey
+  useEffect(()=>{
+    const online=()=>{setOnlineRetry(n=>n+1)}
+    window.addEventListener('online',online)
+    return()=>window.removeEventListener('online',online)
+  },[])
+  useEffect(()=>{
+    if(!failed&&imgRef.current?.complete&&imgRef.current.naturalWidth>0){
+      setLoadedKey(cycleKey)
+    }
+  },[cycleKey,activeSrc,failed])
+  useEffect(()=>{
+    onStatusChange?.(failed?'error':loaded?'loaded':'loading')
+  },[failed,loaded,onStatusChange])
+  if(failed||!activeSrc){
+    return <span className={className==='thumb'?'thumb thumb-x':'media-placeholder'} role="img" aria-label={alt||t('Exercises')}><Icon name="dumbbell"/></span>
+  }
+  return <img
+    {...props}
+    ref={imgRef}
+    key={`${activeSrc}|${cycleKey}`}
+    src={activeSrc}
+    alt={alt}
+    className={className}
+    onLoad={()=>setLoadedKey(cycleKey)}
+    onError={()=>setAttempt({key:cycleKey,index:step+1})}
+  />
 }
 
 // Big autoplaying animation; tap toggles to the still frame. `compact` shrinks it (superset cards).
@@ -121,20 +155,65 @@ export default function Media({ ex, id, compact, minimizable }) {
   const reduced = useReducedMotion()
   const customAnimation = animatedCustomImage(ex)
   const [requestedPlayback, setRequestedPlayback] = useState(null)
+  const [retryToken, setRetryToken] = useState(0)
+  const [mediaStatus, setMediaStatus] = useState('loaded')
+  const [resolved, setResolved] = useState(null)
   const playing = requestedPlayback ?? !reduced
-  const poster = usePoster(customAnimation ? ex.img : (playing&&ex.gif ? gifSrc(ex) : null), ex.id)
-  useEffect(() => setRequestedPlayback(null), [ex.id, reduced])
+  const builtInAnimated = !!(ex.gif && !customAnimation)
+  const primaryGif = builtInAnimated ? gifSrc(ex) : null
+  const fallbackGif = builtInAnimated ? gifFallbackSrc(ex) : null
+  const instantCached = primaryGif && /^https?:\/\//i.test(primaryGif) ? peekCachedMediaUrl(primaryGif) : null
+  const activeCached = resolved?.forKey === `${ex.id}|${primaryGif}` ? resolved : null
+  const cachedGifUrl = instantCached || activeCached?.url || null
+  const posterSource = customAnimation ? ex.img : (playing && ex.gif ? (cachedGifUrl || primaryGif) : null)
+  const poster = usePoster(posterSource, ex.id)
+  useEffect(() => { setRequestedPlayback(null); setMediaStatus('loading') }, [ex.id, reduced])
+  useEffect(() => {
+    if (!builtInAnimated || !primaryGif || !cacheSupported()) return
+    const key = `${ex.id}|${primaryGif}`
+    let cancelled = false
+    let retainedUrl = null
+    const run = () => {
+      resolveExerciseGif(ex).then(result => {
+        if (cancelled || !result?.url) return
+        if (retainedUrl) releaseMediaUrl(retainedUrl)
+        retainedUrl = result.url
+        retainMediaUrl(retainedUrl)
+        setResolved({ forKey: key, url: result.url, isFallbackStill: result.isFallbackStill })
+      }).catch(() => {})
+    }
+    run()
+    window.addEventListener('online', run)
+    return () => {
+      cancelled = true
+      window.removeEventListener('online', run)
+      if (retainedUrl) releaseMediaUrl(retainedUrl)
+    }
+  }, [builtInAnimated, ex.id, ex.gif, ex.img, primaryGif, retryToken])
   const S = useStore(s => s.S)
   const gifSize = S.gifSize
   const update = useStore(s => s.update)
-  if (!ex.gif && !customAnimation) return ex.img ? <div className={'exmedia' + (compact ? ' compact' : '')}><MediaImage fetchPriority="high" width="360" height="360" decoding="async" src={imgSrc(ex)} alt={exerciseNameFor(ex)} /></div> : null
-  const source = playing ? (customAnimation ? ex.img : gifSrc(ex)) : (customAnimation ? poster : (poster||imgSrc(ex)))
+  if (!ex.gif && !customAnimation) {
+    return ex.img
+      ? <div className={'exmedia' + (compact ? ' compact' : '')}><MediaImage fetchPriority="high" width="360" height="360" decoding="async" src={imgSrc(ex)} alt={exerciseNameFor(ex)} /></div>
+      : null
+  }
+  const source = playing
+    ? (customAnimation ? ex.img : (cachedGifUrl || primaryGif))
+    : (customAnimation ? poster : (poster || imgSrc(ex)))
+  const sourceFallback = playing && builtInAnimated && !cachedGifUrl ? fallbackGif : null
   const mini = minimizable && gifSize === 'mini'
+  const isError = mediaStatus === 'error'
+  const isLoading = !isError && !!source && mediaStatus === 'loading' && !/^data:/i.test(source)
   const toggleSize = e => { e.stopPropagation(); update(s => { s.gifSize = mini ? 'full' : 'mini' }) }
+  const handlePress = () => {
+    if (isError) { setMediaStatus('loading'); setRetryToken(n => n + 1); return }
+    setRequestedPlayback(!playing)
+  }
   return (
-    <div className={'exmedia' + (compact ? ' compact' : '') + (mini ? ' mini' : '')} id={id}>
-      <button type="button" className="media-playback" aria-label={t(playing ? 'Pause animation' : 'Play animation')} onClick={() => setRequestedPlayback(!playing)}>
-        {source ? <MediaImage fetchPriority="high" width="360" height="360" decoding="async" src={source} alt={exerciseNameFor(ex)} /> : <span className="media-placeholder" role="img" aria-label={exerciseNameFor(ex)}><Icon name="dumbbell" /></span>}
+    <div className={'exmedia' + (compact ? ' compact' : '') + (mini ? ' mini' : '') + (isLoading ? ' is-loading' : '')} id={id}>
+      <button type="button" className="media-playback" aria-label={t(isError ? 'Tap to retry' : playing ? 'Pause animation' : 'Play animation')} onClick={handlePress}>
+        {source ? <MediaImage fetchPriority="high" width="360" height="360" decoding="async" src={source} fallbackSrc={sourceFallback} retryToken={retryToken} onStatusChange={setMediaStatus} alt={exerciseNameFor(ex)} /> : <span className="media-placeholder" role="img" aria-label={exerciseNameFor(ex)}><Icon name="dumbbell" /></span>}
       </button>
       {minimizable && (
         <button className="giftoggle" onClick={toggleSize}>
@@ -142,8 +221,8 @@ export default function Media({ ex, id, compact, minimizable }) {
         </button>
       )}
       {!mini && (
-        <span className="gifhint">
-          <Icon name={playing ? 'pause' : 'play'} />{playing ? t('tap to pause') : t('tap to play')}
+        <span className={'gifhint' + (isError ? ' retry' : '')}>
+          <Icon name={isError ? 'reset' : playing ? 'pause' : 'play'} />{isError ? t('Tap to retry') : playing ? t('tap to pause') : t('tap to play')}
         </span>
       )}
     </div>
@@ -153,7 +232,9 @@ export default function Media({ ex, id, compact, minimizable }) {
 export function Thumb({ ex }) {
   if (!ex.img) return <div className="thumb thumb-x"><Icon name="dumbbell" /></div>
   if (animatedCustomImage(ex)) return <CustomThumb ex={ex} />
-  return <MediaImage className="thumb" width="52" height="52" loading="lazy" decoding="async" src={imgSrc(ex)} alt="" />
+  const raw = imgSrc(ex)
+  const src = peekCachedMediaUrl(raw) || raw
+  return <MediaImage className="thumb" width="52" height="52" loading="lazy" decoding="async" src={src} alt="" />
 }
 
 function CustomThumb({ ex }) {

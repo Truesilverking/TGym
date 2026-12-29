@@ -3,9 +3,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { useUI } from '../store/useUI.js'
 import { useStore } from '../store/useStore.js'
 import { useLang, t } from '../lib/i18n.js'
+import { fmtClock as clock } from '../lib/format.js'
 import { Button } from './ui.jsx'
-
-const clock = sec => Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
 
 // One bar, two meanings: the rest countdown between sets, and the work countdown during a
 // timed set (issue #16). They are mutually exclusive by construction — startWork() stops any

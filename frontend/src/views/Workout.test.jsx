@@ -316,3 +316,15 @@ describe('independent per-side confirmations',()=>{
     expect(mocks.S.active.entries[0].sets[0]).toMatchObject({w:20,r:10,leftDone:false,rightDone:false,done:false})
   })
 })
+
+describe('elapsed workout clock formatting', () => {
+  it('renders H:MM:SS when elapsed workout time reaches one hour or more', async () => {
+    await mount([exercise('bench', [false])])
+    await act(async () => {
+      const start = mocks.S.active.start
+      mocks.S.active.timerPausedAt = start + 6838 * 1000
+      root.render(<Workout />)
+    })
+    expect(container.querySelector('.workout-elapsed').textContent).toBe('1:53:58')
+  })
+})

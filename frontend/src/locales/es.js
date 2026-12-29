@@ -2378,4 +2378,5 @@ export default {
   "{0} sessions": "{0} sesiones",
   "−1 set": "−1 serie",
   "−1 working set": "−1 serie efectiva",
+  "Tap to retry": "Toca para reintentar",
 };

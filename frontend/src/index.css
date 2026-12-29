@@ -828,12 +828,24 @@ h4.sec{
   border:1px solid var(--panel-edge);
   box-shadow:inset 0 0 0 1px rgba(15,23,42,.06),0 8px 24px -6px rgba(0,0,0,.22);
 }
+.exmedia.is-loading::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,rgba(15,23,42,.02) 30%,rgba(15,23,42,.08) 50%,rgba(15,23,42,.02) 70%);
+  background-size:220% 100%;
+  animation:exmedia-shimmer 1.25s linear infinite;
+}
+@keyframes exmedia-shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+@media(prefers-reduced-motion:reduce){.exmedia.is-loading::after{animation:none}}
+:root[data-reduce-motion="true"] .exmedia.is-loading::after{animation:none}
 .exmedia img,.exmedia .media-placeholder{
   width:100%;height:260px;max-width:360px;margin:0 auto;padding:10px;
   object-fit:contain;display:block;
   image-rendering:-webkit-optimize-contrast;
   filter:contrast(1.05) saturate(1.06);
+  transition:opacity var(--fast) var(--ease);
 }
+.exmedia.is-loading img{opacity:.01}
+.exmedia .gifhint.retry{background:rgba(15,23,42,.72)}
 .exmedia .media-placeholder{
   max-width:none;padding:0;filter:none;
   display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--label-2);font-size:40px;

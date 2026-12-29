@@ -40,6 +40,8 @@ import { workoutInactivitySheet } from './sheets.jsx'
 import { syncWorkoutNotification } from './lib/workout-notification.js'
 import { installViewportLayout } from './lib/viewport.js'
 import { syncSystemAppearance } from './lib/system-appearance.js'
+import { EXIDX } from './lib/exercises.js'
+import { prefetchExerciseMedia } from './lib/exercise-media-cache.js'
 
 bindUI(useUI)   // lets the shared controls open sheets without importing the store at module scope
 
@@ -309,8 +311,47 @@ function Shell() {
     return () => { gone = true; clearInterval(timer); window.removeEventListener('online', syncIfDue); document.removeEventListener('visibilitychange', visible) }
   }, [ready])
 
-  if (storageError) return <ProfileRecovery error={storageDiagnostics || storageError} />
   const authed = user || isGuest
+  const activeEntries = useStore(s => s.S.active?.entries)
+  const routines = useStore(s => s.S.routines)
+  const mediaPrefetchKey = (() => {
+    const ids = []
+    const seen = new Set()
+    for (const entry of activeEntries || []) {
+      const id = entry?.id
+      if (!id || seen.has(id) || !EXIDX[id] || EXIDX[id].custom) continue
+      seen.add(id); ids.push(id)
+    }
+    for (const routine of routines || []) {
+      for (const entry of routine?.ex || []) {
+        const id = entry?.id
+        if (!id || seen.has(id) || !EXIDX[id] || EXIDX[id].custom) continue
+        seen.add(id); ids.push(id)
+      }
+    }
+    return ids.join(',')
+  })()
+  useEffect(() => {
+    if (!ready || !authed || !mediaPrefetchKey) return
+    const controller = new AbortController()
+    const exercises = mediaPrefetchKey.split(',').map(id => EXIDX[id]).filter(Boolean)
+    const run = () => { void prefetchExerciseMedia(exercises, { signal: controller.signal }) }
+    const timer = setTimeout(() => {
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(run, { timeout: 2500 })
+      } else {
+        run()
+      }
+    }, 1500)
+    window.addEventListener('online', run)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('online', run)
+      controller.abort()
+    }
+  }, [ready, authed, mediaPrefetchKey])
+
+  if (storageError) return <ProfileRecovery error={storageDiagnostics || storageError} />
   if (!ready) return (
     <div id="app">
       <div style={{ paddingTop: '44dvh', display: 'flex', justifyContent: 'center', fontSize: 34, color: 'var(--label-3)' }}>

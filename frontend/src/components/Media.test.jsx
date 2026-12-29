@@ -256,3 +256,19 @@ it('bounds retained encoded bytes and leaves oversized posters uncached',()=>{
  renderThumb(oversized);act(()=>decoder.images.at(-1).onload());expect(host.querySelector('img')).not.toBeNull()
  clearView();renderThumb(oversized);expect(decoder.images).toHaveLength(5)
 })
+
+it('falls back to the mirror GIF URL on error before showing placeholder and allows tap-to-retry',()=>{
+ const primary='https://cdn.jsdelivr.net/gh/ThienDuc3112/exercises@abc123/data/gif/0001.gif'
+ const mirror='https://raw.githubusercontent.com/ThienDuc3112/exercises/abc123/data/gif/0001.gif'
+ const mirrored={id:'0001',n:'Sit-up',img:'0001.jpg',gif:primary}
+ act(()=>root.render(<Media ex={mirrored} minimizable/>))
+ expect(src()).toBe(primary)
+ act(()=>host.querySelector('img').dispatchEvent(new Event('error')))
+ expect(src()).toBe(mirror)
+ act(()=>host.querySelector('img').dispatchEvent(new Event('error')))
+ expect(host.querySelector('img')).toBeNull()
+ expect(host.querySelector('.media-placeholder')).not.toBeNull()
+ expect(host.querySelector('.gifhint.retry').textContent).toContain('Tap to retry')
+ act(()=>host.querySelector('.media-playback').click())
+ expect(src()).toBe(primary)
+})

@@ -1,12 +1,22 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+const gifMirrorBase = base => {
+ const s = String(base || '')
+ const jsd = s.match(/^https:\/\/cdn\.jsdelivr\.net\/gh\/ThienDuc3112\/exercises@([^/]+)\/(.*)$/i)
+ if (jsd) return `https://raw.githubusercontent.com/ThienDuc3112/exercises/${jsd[1]}/${jsd[2]}`
+ const raw = s.match(/^https:\/\/raw\.githubusercontent\.com\/ThienDuc3112\/exercises\/([^/]+)\/(.*)$/i)
+ if (raw) return `https://cdn.jsdelivr.net/gh/ThienDuc3112/exercises@${raw[1]}/${raw[2]}`
+ return null
+}
 export const pwaMetadata = version => {
  let mediaBases=['img/','gif/'],dir='dist'
  return ({
  name:'tgym-build-metadata',
  configResolved(config) {
-  mediaBases=[config.env.VITE_IMG_BASE||'img/',config.env.VITE_GIF_BASE||'gif/']
+  const gifBase = config.env.VITE_GIF_BASE||'gif/'
+  const mirror = gifMirrorBase(gifBase)
+  mediaBases=[config.env.VITE_IMG_BASE||'img/',gifBase,...(mirror?[mirror]:[])]
   dir=resolve(config.root,config.build.outDir)
  },
  closeBundle() {

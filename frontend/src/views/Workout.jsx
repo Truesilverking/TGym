@@ -10,7 +10,7 @@ import { useUI } from '../store/useUI.js'
 import { exOr, isCardio } from '../lib/exercises.js'
 import { ACTIVITY_TYPES } from '../lib/activities.js'
 import { lastEntryFor, bestWeightFor, freestyleConfig, defaultConfig, setsDoneActive, supersetUnits, unitOf, setLabel, modeOf, isBw, isPerSide, sideReps, displayReps, storedReps, repStep, fmtSec, EFFORT, effortOf, stepEffort, cascadeWeight, cascadeTopBackWeight, cascadeTopBackReps, insertWarmupRow, removeRowAt, pairAdjacent, unpairSuperset, cleanupSg, pinnedNoteFor, exNoteFor, rerampWarmups } from '../lib/history.js'
-import { fmtNum, fmtWeight, fmtDate, todayISO, exCount, DAYN } from '../lib/format.js'
+import { fmtNum, fmtWeight, fmtDate, fmtClock, todayISO, exCount, DAYN } from '../lib/format.js'
 import { playAppSound, vibrate } from '../lib/sound.js'
 import { t, exerciseNameFor, dateLocale } from '../lib/i18n.js'
 import { api } from '../lib/api.js'
@@ -64,9 +64,9 @@ function StartChooser() {
 
 /* ---------- elapsed clock (isolated so the workout tree doesn't re-render every second) ---------- */
 function Elapsed({ workout }) {
-  const [t, setT] = useState('0:00')
+  const [t, setT] = useState(() => fmtClock(Math.floor(workoutElapsedMs(workout) / 1000)))
   useEffect(() => {
-    const tick = () => { const s = Math.floor(workoutElapsedMs(workout) / 1000); setT(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')) }
+    const tick = () => setT(fmtClock(Math.floor(workoutElapsedMs(workout) / 1000)))
     tick(); const iv = setInterval(tick, 1000); return () => clearInterval(iv)
   }, [workout.start, workout.timerPausedAt, workout.pausedDurationMs, workout.end, workout.lastUserInteractionAt, workout.lastMeaningfulTrainingActivityAt, workout.lastMeaningfulWorkoutActivityAt])
   return <span>{t}</span>
