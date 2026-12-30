@@ -4,7 +4,6 @@ import { localTZ, DAYN, DAYS } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { MOBILE } from '../lib/mobile.js'
 import ReminderPanel, { ReminderStatus, useReminderActions } from './ReminderPanel.jsx'
-import { Row, Switch } from './ui.jsx'
 import ReminderTimeField from './ReminderTimeField.jsx'
 
 export default function WorkoutReminderSettings({ serverReady = false }) {
@@ -27,8 +26,6 @@ export default function WorkoutReminderSettings({ serverReady = false }) {
         <div className="reminder-times">{timeField(t('Next workout reminder'),r.nextTime??'19:00',v=>patch({nextTime:v}))}</div>
         <p className="reminder-note">{t('The next-workout reminder is sent in advance at this time.')}</p>
         {!!days.length && <><h4>{t('Times by training day')}</h4><div className="reminder-times">{days.map(day=><div key={day}>{timeField(t(DAYN[day]),r.dayTimes?.[day]??r.time??'08:00',v=>patch({dayTimes:{...(useStore.getState().S.reminder?.dayTimes||{}),[day]:v}}))}</div>)}</div></>}
-        <Row icon="moon" title={t('Quiet hours')}><Switch checked={!!r.quietOn} disabled={busy} onChange={v=>patch({quietOn:v})}/></Row>
-        {r.quietOn && <div className="reminder-times">{timeField(t('Quiet period')+' · '+t('Start'),r.quietStart??'22:00',v=>patch({quietStart:v}))}{timeField(t('Quiet period')+' · '+t('End'),r.quietEnd??'07:00',v=>patch({quietEnd:v}))}</div>}
         <p className="reminder-note">{t('Uses your training calendar. Completed workouts and training breaks are respected.')}</p>
       </details>
     </>}

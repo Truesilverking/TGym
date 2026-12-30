@@ -36,6 +36,8 @@ import AppTour from './components/AppTour.jsx'
 import { SmartScaleAutoSync } from './components/SmartScale.jsx'
 import { backupToGoogleDrive, cloudBackupDue } from './lib/cloud-sync.js'
 import { MOBILE, syncReminder } from './lib/mobile.js'
+import { applyReminderAction } from './lib/reminder-actions.js'
+import { openReminderLink } from './components/reminder-links.js'
 import { workoutInactivitySheet } from './sheets.jsx'
 import { syncWorkoutNotification } from './lib/workout-notification.js'
 import { installViewportLayout } from './lib/viewport.js'
@@ -253,8 +255,20 @@ function Shell() {
           return
         }
         if (extra?.type === 'deload') { navigate('/home'); return }
-        if (extra?.type !== 'measurement') return
-        if (!disposed) openMeasurementEntry(extra.metrics?.[0] || 'weight')
+        if (extra?.type === 'measurement' || extra?.type === 'custom') {
+          let result = { changed: false, open: null, toast: null }
+          if (event.actionId && event.actionId !== 'tap') {
+            useStore.getState().update(s => { result = applyReminderAction(s, extra, event.actionId, new Date()) })
+            void syncReminder(useStore.getState().S)
+            if (result.toast) useUI.getState().toast(t(result.toast))
+            return
+          }
+          result = applyReminderAction(useStore.getState().S, extra, 'tap', new Date())
+          if (!disposed && result.open) {
+            if (result.open.kind === 'measurement') openMeasurementEntry(result.open.metric)
+            else if (result.open.kind === 'custom') openReminderLink(result.open.link, navigate)
+          }
+        }
       })
       if (disposed) void handle.remove(); else listener = handle
     }).catch(() => {})

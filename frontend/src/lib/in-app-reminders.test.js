@@ -12,9 +12,10 @@ describe('in-app notices use existing local due dates independently of OS alerts
   expect(inAppReminderMode(S)).toBe('both');expect(S).toEqual(before)
   expect(inAppReminderItems(readBackup(createBackup(S)),'2026-09-10')).toEqual(items)
  })
- it.each([['today',['2026-09-10']],['previous',['2026-09-11']],['off',[]]])('honors mode %s without changing reminder settings', (mode,dates)=>{
+ it.each([['today',['2026-09-10']],['previous',['2026-09-10','2026-09-11']],['off',[]]])('honors mode %s while keeping pending measurements visible unless off', (mode,dates)=>{
   const S=state();S.inAppReminderMode=mode
   expect([...new Set(inAppReminderItems(S,'2026-09-10').map(i=>i.date))]).toEqual(dates)
+  if(mode==='previous')expect(inAppReminderItems(S,'2026-09-10').filter(i=>i.date==='2026-09-10').map(i=>i.kind)).toEqual(['measurement'])
   expect(S.measurementReminders.notifications).toBe(false);expect(S.reminder.on).toBe(true)
  })
  it('removes completed/skipped/paused work and disabled measurements without fabricating history',()=>{

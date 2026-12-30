@@ -25,26 +25,26 @@ it('keeps native advanced actions available without scheduling or changing confi
  expect(details.open).toBe(false);expect(field('Next workout reminder').closest('details')).toBe(details)
  expect(field('Reminder time').closest('details')).toBeNull()
  act(()=>details.querySelector('summary').click());expect(details.open).toBe(true)
- expect(field('Monday').value).toBe('18:00');expect(field('Quiet period · Start').value).toBe('22:00')
+ expect(field('Monday').value).toBe('18:00')
  expect(useStore.getState().S).toEqual(before);expect(localStorage.getItem('gym_state_v1')).toBeNull();expect(native.sync).not.toHaveBeenCalled()
 })
 
-it('edits advance, daily and quiet times independently and retains them after a persisted reopen',async()=>{
+it('edits advance and daily times independently and retains them after a persisted reopen',async()=>{
  const before=structuredClone(useStore.getState().S);mount()
- await edit('Next workout reminder','20:45');await edit('Monday','18:15');await edit('Quiet period · Start','23:00');await edit('Quiet period · End','07:30')
+ await edit('Next workout reminder','20:45');await edit('Monday','18:15')
  const saved=JSON.parse(localStorage.getItem('gym_state_v1'))
- expect(saved.reminder).toMatchObject({on:true,time:'16:30',nextTime:'20:45',dayTimes:{1:'18:15'},quietOn:true,quietStart:'23:00',quietEnd:'07:30'})
- expect(native.sync).toHaveBeenCalledTimes(4);expect(native.sync.mock.calls.every(call=>call[1]===false&&call[2]==='workout')).toBe(true)
+ expect(saved.reminder).toMatchObject({on:true,time:'16:30',nextTime:'20:45',dayTimes:{1:'18:15'},quietOn:true,quietStart:'22:00',quietEnd:'07:00'})
+ expect(native.sync).toHaveBeenCalledTimes(2);expect(native.sync.mock.calls.every(call=>call[1]===false&&call[2]==='workout')).toBe(true)
  for(const key of ['routines','week','dayPlan','workouts','active','measurementReminders'])expect(saved[key]).toEqual(before[key])
  act(()=>{root.unmount();useStore.setState({S:saved});root=createRoot(host);root.render(<WorkoutReminderSettings/>)})
- expect(field('Next workout reminder').value).toBe('20:45');expect(field('Monday').value).toBe('18:15');expect(field('Quiet period · End').value).toBe('07:30')
- expect(native.sync).toHaveBeenCalledTimes(4)
+ expect(field('Next workout reminder').value).toBe('20:45');expect(field('Monday').value).toBe('18:15')
+ expect(native.sync).toHaveBeenCalledTimes(2)
 })
 
 it('exposes invalid saved native times and allows repairing them to their default values',async()=>{
- useStore.setState({S:{...useStore.getState().S,reminder:{...useStore.getState().S.reminder,nextTime:'',dayTimes:{1:''},quietStart:''}}});mount()
- for(const label of ['Next workout reminder','Monday','Quiet period · Start']){expect(field(label).value).toBe('');expect(field(label).getAttribute('aria-invalid')).toBe('true')}
- expect(native.sync).not.toHaveBeenCalled();await edit('Next workout reminder','19:00');await edit('Monday','16:30');await edit('Quiet period · Start','22:00')
- expect(JSON.parse(localStorage.getItem('gym_state_v1')).reminder).toMatchObject({nextTime:'19:00',time:'16:30',dayTimes:{1:'16:30'},quietStart:'22:00'})
+ useStore.setState({S:{...useStore.getState().S,reminder:{...useStore.getState().S.reminder,nextTime:'',dayTimes:{1:''}}}});mount()
+ for(const label of ['Next workout reminder','Monday']){expect(field(label).value).toBe('');expect(field(label).getAttribute('aria-invalid')).toBe('true')}
+ expect(native.sync).not.toHaveBeenCalled();await edit('Next workout reminder','19:00');await edit('Monday','16:30')
+ expect(JSON.parse(localStorage.getItem('gym_state_v1')).reminder).toMatchObject({nextTime:'19:00',time:'16:30',dayTimes:{1:'16:30'}})
  expect(host.querySelectorAll('.reminder-time-error')).toHaveLength(0)
 })

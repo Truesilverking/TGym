@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { addReminderInterval, measurementReminders, measurementEventsOn, measurementNotificationPlan, measurementReminderValidation, postponeMeasurement, reminderConfig, REMINDER_METRICS, MEASUREMENT_NOTIFICATION_IDS } from './measurement-reminders.js'
+import { addReminderInterval, measurementReminders, measurementEventsOn, measurementNotificationPlan, measurementReminderValidation, postponeMeasurement, snoozeMeasurement, reminderConfig, reminderTime, REMINDER_METRICS, MEASUREMENT_NOTIFICATION_IDS } from './measurement-reminders.js'
+import { addBodyWeightSample } from './bodyweight-history.js'
 import { calendarDay, calendarPeriod } from './calendar-data.js'
 import { trainingStreak } from './training-plan.js'
 import { createBackup, readBackup } from './backup.js'
@@ -67,8 +68,9 @@ describe('measurement reminders independent from workouts', () => {
     const S=state(); S.measurementReminders.items.waist={...S.measurementReminders.items.weight,id:'measurement:waist'}
     const restored=readBackup(createBackup(S)), now=new Date('2026-09-10T12:00:00')
     expect(measurementNotificationPlan(restored,now)).toEqual(measurementNotificationPlan(S,now))
-    expect(measurementNotificationPlan(S,now)).toHaveLength(1)
-    expect(measurementNotificationPlan(S,now)[0].metrics).toEqual(['weight','bodyMeasurements'])
+    const first=measurementNotificationPlan(S,now)[0]
+    expect(first.metrics).toEqual(['weight','bodyMeasurements'])
+    expect(first.followUp).toBe(false)
     restored.measurementReminders.items.weight.enabled=false
     restored.measurementReminders.items.waist.enabled=false
     expect(measurementNotificationPlan(restored,now)).toEqual([])
@@ -123,6 +125,46 @@ describe('measurement reminders independent from workouts', () => {
     expect(measurementReminders(S).find(r=>r.metric==='bodySize')).toMatchObject({last:'2026-09-15',due:'2026-10-15'})
     expect(measurementEventsOn(S,'2026-09-15').find(r=>r.metric==='bodySize').status).toBe('Completed')
     expect(readBackup(createBackup(S)).heightRecordedAt).toBe('2026-09-15')
+  })
+  it('supports per-metric times with fallback, same-day follow-ups, overdue daily notices and auto-completion on weigh-in', () => {
+    const S = state()
+    S.measurementReminders.followUpHours = 3
+    expect(reminderTime(S, 'weight')).toBe('08:00')
+    S.measurementReminders.items.weight.time = '09:30'
+    expect(reminderTime(S, 'weight')).toBe('09:30')
+
+    // Due day (2026-09-17): base 09:30 + 3 follow-ups at 12:30, 15:30, 18:30.
+    const dueMorning = new Date('2026-09-17T07:00:00')
+    const plan = measurementNotificationPlan(S, dueMorning)
+    expect(plan.slice(0, 4).map(n => `${n.at.getHours()}:${String(n.at.getMinutes()).padStart(2, '0')}`)).toEqual(['9:30', '12:30', '15:30', '18:30'])
+    expect(plan[0].followUp).toBe(false)
+    expect(plan[1].followUp).toBe(true)
+
+    // Overdue (2026-09-19): daily notices only, all follow-ups.
+    const overduePlan = measurementNotificationPlan(S, new Date('2026-09-19T07:00:00'))
+    expect(overduePlan[0].at.getDate()).toBe(19)
+    expect(overduePlan[1].at.getDate()).toBe(20)
+    expect(overduePlan.every(n => n.followUp)).toBe(true)
+
+    // Snooze later / tomorrow / skip.
+    expect(snoozeMeasurement(S, 'weight', 'later', new Date('2026-09-17T10:00:00'))).toBe(true)
+    expect(measurementReminders(S, '2026-09-17', new Date('2026-09-17T10:00:00'))[0]).toMatchObject({ status: 'Snoozed', time: '12:00' })
+    expect(snoozeMeasurement(S, 'weight', 'tomorrow', new Date('2026-09-17T10:00:00'))).toBe(true)
+    expect(measurementReminders(S, '2026-09-17')[0].due).toBe('2026-09-18')
+
+    // Recording via addBodyWeightSample clears the snooze and moves the cycle forward.
+    S.bodyweight = addBodyWeightSample(S.bodyweight, { id: 'bw-new', date: '2026-09-17', weight: 79.2, t: Date.now() })
+    expect(measurementReminders(S, '2026-09-17')[0].due).toBe('2026-09-24')
+    expect(readBackup(createBackup(S)).measurementReminders.items.weight.time).toBe('09:30')
+  })
+  it('keeps invalid per-metric times from scheduling and preserves legacy profiles', () => {
+    const S = state()
+    S.measurementReminders.items.weight.time = '29:00'
+    expect(measurementReminderValidation(S).reason).toBe('Enter a valid time')
+    delete S.measurementReminders.items.weight.time
+    const legacy = measurementNotificationPlan(S, new Date('2026-09-10T12:00:00'))[0]
+    expect(legacy.at.getHours()).toBe(8)
+    expect(legacy.at.getDate()).toBe(17)
   })
 })
 

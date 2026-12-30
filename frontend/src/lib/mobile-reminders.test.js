@@ -1,5 +1,6 @@
 import {beforeEach,afterEach,describe,expect,it,vi} from 'vitest'
 import {MEASUREMENT_NOTIFICATION_IDS} from './measurement-reminders.js'
+import {CUSTOM_NOTIFICATION_IDS,newCustomReminder} from './custom-reminders.js'
 import {WORKOUT_NOTIFICATION_IDS,DELOAD_NOTIFICATION_IDS} from './workout-reminders.js'
 import es from '../locales/es.js'
 
@@ -83,27 +84,27 @@ describe('serialized, independently reconciled native reminders',()=>{
     expect(snapshot.reminder.time).toBe('08:00');expect(snapshot.workouts).toEqual(original)
     expect(snapshot.active).toEqual(S.active);expect(snapshot.routines).toEqual(S.routines)
     for(const key of ['customEx','profile','inbody','equipProfiles'])expect(Object.hasOwn(snapshot,key)).toBe(false)
-    expect(native.pending.size).toBe(3)
+    expect(native.pending.size).toBe(6)
   })
   it('silences notification audio without disabling or duplicating delivery and preserves master mute',async()=>{
     const S=state();S.notificationSoundOn=false
     expect(await mobile.syncReminder(S)).toBe(true)
-    expect(native.pending.size).toBe(3);expect([...native.pending.values()].every(n=>n.channelId==='muted')).toBe(true)
+    expect(native.pending.size).toBe(6);expect([...native.pending.values()].every(n=>n.channelId==='muted')).toBe(true)
     native.schedule.mockClear();await mobile.syncReminder(S);expect(native.schedule).not.toHaveBeenCalled()
     S.notificationSoundOn=true;S.soundMuted=true;await mobile.syncReminder(S)
-    expect(native.pending.size).toBe(3);expect([...native.pending.values()].every(n=>n.channelId==='muted')).toBe(true)
+    expect(native.pending.size).toBe(6);expect([...native.pending.values()].every(n=>n.channelId==='muted')).toBe(true)
     expect(S.reminder.on).toBe(true);expect(S.measurementReminders.notifications).toBe(true)
   })
   it('keeps delivery with explicit silent fallback after sound configuration fails, then safely recovers',async()=>{
     const S=state();await mobile.syncReminder(S);native.finish.mockClear()
     native.sounds.mockRejectedValueOnce(new Error('file unavailable'))
     expect(await mobile.syncReminder(S)).toBe(true)
-    expect(native.fallback).toHaveBeenCalledWith(S);expect(native.pending.size).toBe(3)
+    expect(native.fallback).toHaveBeenCalledWith(S);expect(native.pending.size).toBe(6)
     expect([...native.pending.values()].every(n=>n.channelId==='fallback-muted')).toBe(true)
-    expect(mobile.getReminderStatus().measurement).toMatchObject({status:'configured',count:1,error:'Notifications are scheduled without sound. The selected sound could not be applied.'})
+    expect(mobile.getReminderStatus().measurement).toMatchObject({status:'configured',count:4,error:'Notifications are scheduled without sound. The selected sound could not be applied.'})
     expect(native.finish).not.toHaveBeenCalled()
     expect(await mobile.syncReminder(S)).toBe(true)
-    expect(native.pending.size).toBe(3);expect(mobile.getReminderStatus().measurement.error).toBeNull();expect(native.finish).toHaveBeenCalledOnce()
+    expect(native.pending.size).toBe(6);expect(mobile.getReminderStatus().measurement.error).toBeNull();expect(native.finish).toHaveBeenCalledOnce()
   })
   it('retains existing alarms when sound and fallback channels both fail, while an explicit off still cancels',async()=>{
     const S=state();await mobile.syncReminder(S);const before=[...native.pending.values()]
@@ -118,8 +119,8 @@ describe('serialized, independently reconciled native reminders',()=>{
     const S=state()
     expect(await Promise.all([mobile.syncReminder(S),mobile.syncReminder(structuredClone(S)),mobile.syncReminder(S)])).toEqual([true,true,true])
     expect(native.schedule).toHaveBeenCalledTimes(2)
-    expect(native.pending.size).toBe(3)
-    expect(mobile.getReminderStatus()).toMatchObject({workout:{status:'configured',count:2},measurement:{status:'configured',count:1},deload:{status:'off'}})
+    expect(native.pending.size).toBe(6)
+    expect(mobile.getReminderStatus()).toMatchObject({workout:{status:'configured',count:2},measurement:{status:'configured',count:4},custom:{status:'off'},deload:{status:'off'}})
     expect(mobile.getReminderStatus().measurement.nextAt).toBe(new Date('2026-09-17T09:00:00').toISOString())
     expect(native.requestPermissions).not.toHaveBeenCalled()
     const snapshot=mobile.getReminderStatus(),listener=vi.fn(),unsubscribe=mobile.subscribeReminderStatus(listener)
@@ -141,7 +142,7 @@ describe('serialized, independently reconciled native reminders',()=>{
     expect(mobile.getReminderStatus().measurement.status).toBe('off');expect(native.pending.has(2000)).toBe(false)
     expect(JSON.stringify(S.measurementReminders.items)).toBe(preferences)
     S.measurementReminders.notifications=true;await mobile.syncReminder(S)
-    expect([...native.pending.keys()].filter(id=>MEASUREMENT_NOTIFICATION_IDS.includes(id))).toEqual([2000])
+    expect([...native.pending.keys()].filter(id=>MEASUREMENT_NOTIFICATION_IDS.includes(id))).toEqual([2000,2001,2002,2003])
     expect(native.pending.get(100)).toEqual(workout)
   })
   it('replaces changed schedules and removes completed or deleted planned workout notices',async()=>{
@@ -184,7 +185,7 @@ describe('serialized, independently reconciled native reminders',()=>{
     expect(native.pending.has(100)).toBe(true);expect(native.pending.has(2000)).toBe(false)
     native.cancel.mockClear();await mobile.syncReminder(S,false,'measurement')
     expect(native.cancel).toHaveBeenCalledTimes(1)
-    expect(native.pending.size).toBe(3);expect(mobile.getReminderStatus().measurement.status).toBe('configured')
+    expect(native.pending.size).toBe(6);expect(mobile.getReminderStatus().measurement.status).toBe('configured')
   })
   it('does not confirm activation or cancellation unless the native pending list agrees',async()=>{
     const S=state();native.schedule.mockResolvedValueOnce({})
@@ -222,14 +223,31 @@ describe('serialized, independently reconciled native reminders',()=>{
     native.pending.set(100,{id:100});native.pending.set(2004,{id:2004});native.pending.set(3000,{id:3000});native.pending.set(9000,{id:9000})
     const S=state();await mobile.syncReminder(S)
     expect(native.pending.has(3000)).toBe(false);expect(native.pending.has(2004)).toBe(false);expect(native.pending.has(9000)).toBe(true)
-    const all=[...WORKOUT_NOTIFICATION_IDS,...MEASUREMENT_NOTIFICATION_IDS,...DELOAD_NOTIFICATION_IDS]
+    const all=[...WORKOUT_NOTIFICATION_IDS,...MEASUREMENT_NOTIFICATION_IDS,...CUSTOM_NOTIFICATION_IDS,...DELOAD_NOTIFICATION_IDS]
     expect(new Set(all).size).toBe(all.length)
   })
-  it('reports configured with zero future notices rather than inventing overdue notifications',async()=>{
+  it('registers action types when supported and schedules custom reminders with actionTypeId',async()=>{
+    native.registerActionTypes=vi.fn(async()=>{})
+    const S=state()
+    S.customReminders=[{...newCustomReminder('2026-09-10'),id:'custom:c1',title:'Creatine',time:'10:00',mode:'confirm',repeat:{type:'daily'}}]
+    expect(await mobile.syncReminder(S)).toBe(true)
+    expect(native.registerActionTypes).toHaveBeenCalledTimes(1)
+    expect(native.pending.get(2000).actionTypeId).toBe('tgym-measurement')
+    const customNotice=[...native.pending.values()].find(n=>CUSTOM_NOTIFICATION_IDS.includes(n.id))
+    expect(customNotice).toMatchObject({title:'Creatine',actionTypeId:'tgym-custom-confirm',extra:{type:'custom',id:'custom:c1'}})
+    // Re-sync without changes does not reschedule or re-register action types.
+    native.registerActionTypes.mockClear();native.schedule.mockClear()
+    expect(await mobile.syncReminder(S)).toBe(true)
+    expect(native.registerActionTypes).not.toHaveBeenCalled()
+    expect(native.schedule).not.toHaveBeenCalled()
+    delete native.registerActionTypes
+  })
+  it('schedules daily overdue measurement follow-ups instead of zero pending alerts',async()=>{
     const S=state();S.reminder.on=false;S.measurementReminders.items.weight.anchorDate='2026-08-01'
     expect(await mobile.syncReminder(S)).toBe(true)
-    expect(mobile.getReminderStatus().measurement).toMatchObject({status:'configured',count:0,nextAt:null})
-    expect(native.schedule).not.toHaveBeenCalled()
+    expect(mobile.getReminderStatus().measurement.status).toBe('configured')
+    expect(mobile.getReminderStatus().measurement.count).toBeGreaterThan(0)
+    expect(native.schedule).toHaveBeenCalled()
   })
   it('preserves old native sound resources after a cancellation failure even if the requested family succeeded',async()=>{
     const S=state();await mobile.syncReminder(S)

@@ -28,6 +28,8 @@ import { openSoundSettings } from '../components/SoundSettings.jsx'
 import { APP_REPOSITORY, ORIGINAL_OPENGYM_REPOSITORY } from '../lib/app-meta.js'
 import { ReminderStatus } from '../components/ReminderPanel.jsx'
 import MeasurementReminders from '../components/MeasurementReminders.jsx'
+import CustomReminders from '../components/CustomReminders.jsx'
+import QuietHoursSettings from '../components/QuietHoursSettings.jsx'
 import WorkoutReminderSettings from '../components/WorkoutReminderSettings.jsx'
 import DeloadSettings from '../components/DeloadSettings.jsx'
 import { ProfileRow } from '../components/LocalProfile.jsx'
@@ -317,7 +319,9 @@ export default function Settings() {
 
     <Section data-tour="reminders" title={t('Reminders')} className="settings-reminders">
       <MeasurementReminders settingsOnly />
+      <CustomReminders />
       {(MOBILE || !user) && <WorkoutReminderSettings />}
+      {MOBILE && <QuietHoursSettings />}
     </Section>
     {user && !MOBILE && <PushCard S={S} update={update} toast={toast} />}
     {!user && !MOBILE && <BrowserAlerts S={S} toast={toast}/>}

@@ -25,20 +25,38 @@ it('mounts without permission/schedule or data writes and opens existing reminde
  const before=structuredClone(useStore.getState().S)
  expect(host.querySelectorAll('.inapp-reminders li')).toHaveLength(2)
  expect(host.textContent).toContain('Due today');expect(calls.sync).not.toHaveBeenCalled();expect(localStorage.getItem('gym_state_v1')).toBeNull()
+ expect(host.querySelectorAll('.inapp-reminders li')[0].querySelector('[aria-label="Dismiss reminder"]')).toBeNull()
  act(()=>host.querySelector('.inapp-reminder-open').click());expect(calls.measurement).toHaveBeenCalledWith('weight')
  act(()=>host.querySelectorAll('.inapp-reminder-open')[1].click());expect(useUI.getState().sheets).toHaveLength(1)
  expect(useStore.getState().S).toEqual(before)
 })
-it('persists mode and dismissal on the normal path without changing histories or schedules',()=>{
+it('persists mode and workout dismissal while keeping overdue measurements actionable with snooze/skip',()=>{
  const before=structuredClone(useStore.getState().S)
  act(()=>host.querySelector('[aria-label="Dismiss reminder"]').click())
  const saved=JSON.parse(localStorage.getItem('gym_state_v1'))
  expect(saved.inAppReminderDismissed).toHaveLength(1);expect(host.querySelectorAll('.inapp-reminders li')).toHaveLength(1)
+ expect(host.querySelector('.inapp-reminder-actions')).not.toBeNull()
+ // Clicking Later (+2 h) snoozes only measurementReminders.
+ act(()=>{[...host.querySelectorAll('.inapp-reminder-actions button')].find(b=>b.textContent==='Later (+2 h)').click()})
+ expect(useStore.getState().S.measurementReminders.items.weight.overrideAt).toBe('14:00')
+ for(const key of ['workouts','routines','week','bodyweight','measurements','reminder'])expect(useStore.getState().S[key]).toEqual(before[key])
  act(()=>{useStore.setState({S:saved});const select=host.querySelector('select');select.value='off';select.dispatchEvent(new Event('change',{bubbles:true}))})
  expect(host.querySelector('.inapp-reminders')).toBeNull()
  expect(JSON.parse(localStorage.getItem('gym_state_v1')).inAppReminderMode).toBe('off')
- for(const key of ['workouts','routines','week','bodyweight','measurements','reminder','measurementReminders'])expect(useStore.getState().S[key]).toEqual(before[key])
  expect(calls.sync).not.toHaveBeenCalled()
+})
+it('keeps overdue measurements visible across days and lets custom confirm reminders be completed inline',()=>{
+ act(()=>useStore.setState({S:{
+  ...useStore.getState().S,
+  reminder:{on:false},
+  measurementReminders:{notifications:false,items:{weight:{enabled:true,anchorDate:'2026-09-01',intervalUnit:'days',intervalValue:1}}},
+  customReminders:[{id:'custom:c1',title:'Stretch',note:'',time:'09:00',repeat:{type:'daily'},startDate:'2026-09-09',link:null,mode:'confirm',enabled:true,doneThrough:null,snooze:null,createdAt:1,updatedAt:1}],
+ }}))
+ expect(host.textContent).toContain('Overdue')
+ expect(host.textContent).toContain('Stretch')
+ const doneBtn=[...host.querySelectorAll('.inapp-reminder-actions button')].find(b=>b.textContent==='Done')
+ act(()=>doneBtn.click())
+ expect(useStore.getState().S.customReminders[0].doneThrough).toBe('2026-09-10')
 })
 it.each([['en',{},'Today','Tomorrow'],['es',es,'Hoy','Mañana']])('shows weekly workout reminders as %s relative dates without writing data',(lang,dict,today,tomorrow)=>{
  _setLangState(lang,dict)

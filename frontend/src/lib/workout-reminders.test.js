@@ -30,11 +30,15 @@ describe('state-aware workout reminders',()=>{
     const S=state()
     expect(workoutNotificationPlan(readBackup(createBackup(S)),now)).toEqual(workoutNotificationPlan(S,now))
   })
-  it('respects quiet hours and day-specific times',()=>{
+  it('respects quiet hours by shifting eligible notices and dropping out-of-window ones',()=>{
     const S=state(); S.reminder.dayTimes={4:'09:30'}
     expect(workoutNotificationPlan(S,now)[0].at.getHours()).toBe(9)
     S.reminder.quietOn=true; S.reminder.quietStart='18:00'; S.reminder.quietEnd='10:00'
-    expect(workoutNotificationPlan(S,now)).toEqual([])
+    const shifted=workoutNotificationPlan(S,now)
+    expect(shifted).toHaveLength(1)
+    expect(shifted[0]).toMatchObject({kind:'today',date:'2026-09-10'})
+    expect(shifted[0].at.getHours()).toBe(10)
+    expect(shifted[0].at.getMinutes()).toBe(0)
   })
   it('validates all effective times and requires an actual scheduled routine',()=>{
     const S=state();S.reminder.time='24:00'

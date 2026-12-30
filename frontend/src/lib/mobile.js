@@ -14,7 +14,9 @@ import { fmtScheduledDate, isoOf } from './format.js'
 // web bundles; the Capacitor plugins are only ever imported behind it.
 import { t } from './i18n-core.js'
 import { todayISO, ACCENTS } from './format.js'
-import { measurementNotificationPlan, measurementReminderValidation, MEASUREMENT_NOTIFICATION_IDS } from './measurement-reminders.js'
+import { measurementReminderValidation, MEASUREMENT_NOTIFICATION_IDS } from './measurement-reminders.js'
+import { customRemindersValidation, CUSTOM_NOTIFICATION_IDS } from './custom-reminders.js'
+import { allocatePersistentNotices } from './reminder-budget.js'
 import { workoutNotificationPlan, workoutReminderValidation, WORKOUT_NOTIFICATION_IDS, deloadNotificationPlan, DELOAD_NOTIFICATION_IDS } from './workout-reminders.js'
 import { workoutReminderDateLabel } from './workout-reminder-label.js'
 import { syncNativeSounds, finishNativeSoundSync, fallbackNativeSounds } from './native-sound.js'
@@ -76,8 +78,43 @@ export async function saveRemoteFile(data) {
 // Reconcile each reminder family with the native pending list. Opening Settings, restoring
 // a profile and foreground checks do not replace unchanged alarms. `interactive` is only
 // passed by an explicit enable/retry action; background reconciliation never asks permission.
-const reminderKinds = ['workout', 'measurement', 'deload']
-const ownedReminderIds = {workout:[...WORKOUT_NOTIFICATION_IDS,3000], measurement:MEASUREMENT_NOTIFICATION_IDS, deload:DELOAD_NOTIFICATION_IDS}
+const reminderKinds = ['workout', 'measurement', 'custom', 'deload']
+const ownedReminderIds = {workout:[...WORKOUT_NOTIFICATION_IDS,3000], measurement:MEASUREMENT_NOTIFICATION_IDS, custom:CUSTOM_NOTIFICATION_IDS, deload:DELOAD_NOTIFICATION_IDS}
+let lastActionSignature = null
+async function registerReminderActions(LocalNotifications) {
+  if (typeof LocalNotifications.registerActionTypes !== 'function') return
+  const labels = {
+    later: t('Later (+2 h)'),
+    tomorrow: t('Tomorrow'),
+    skip: t('Skip this cycle'),
+    done: t('Done'),
+  }
+  const signature = JSON.stringify(labels)
+  if (signature === lastActionSignature) return
+  try {
+    await LocalNotifications.registerActionTypes({
+      types: [
+        {
+          id: 'tgym-measurement',
+          actions: [
+            { id: 'later', title: labels.later, foreground: true },
+            { id: 'tomorrow', title: labels.tomorrow, foreground: true },
+            { id: 'skip', title: labels.skip, foreground: true },
+          ],
+        },
+        {
+          id: 'tgym-custom-confirm',
+          actions: [
+            { id: 'done', title: labels.done, foreground: true },
+            { id: 'later', title: labels.later, foreground: true },
+            { id: 'tomorrow', title: labels.tomorrow, foreground: true },
+          ],
+        },
+      ],
+    })
+    lastActionSignature = signature
+  } catch { /* Continue without quick-action buttons if registration fails. */ }
+}
 const reminderListeners = new Set()
 let reminderStatus = Object.fromEntries(reminderKinds.map(kind => [kind,{status:MOBILE ? 'syncing' : 'unsupported',count:0,nextAt:null,error:null,validation:null}]))
 export const getReminderStatus = () => reminderStatus
@@ -121,7 +158,7 @@ let reminderQueue = Promise.resolve()
 // Reminder calculations never read exercise media, profile photos, InBody images,
 // equipment or presentation preferences. Keep complete workout rows and routines
 // for legacy activity/origin matching; the existing helpers remain authoritative.
-const reminderSnapshotKeys = ['accent','sound','soundMuted','soundVolume','notificationSoundOn','vibration','sounds','customSounds','reminder','measurementReminders','heightCm','heightRecordedAt','bodyweight','measurements','routines','week','dayPlan','daySkipped','scheduleStarted','trainingPauses','workouts','active','deload']
+const reminderSnapshotKeys = ['accent','sound','soundMuted','soundVolume','notificationSoundOn','vibration','sounds','customSounds','reminder','measurementReminders','customReminders','heightCm','heightRecordedAt','bodyweight','measurements','routines','week','dayPlan','daySkipped','scheduleStarted','trainingPauses','workouts','active','deload']
 export function syncReminder(S, interactive = false, requestedKind = null) {
   const snapshot = structuredClone(Object.fromEntries(reminderSnapshotKeys.filter(key=>Object.hasOwn(S,key)).map(key=>[key,S[key]])))
   reminderQueue = reminderQueue.catch(() => false).then(() => syncReminderNow(snapshot, interactive, requestedKind))
@@ -132,6 +169,7 @@ async function syncReminderNow(S, interactive = false, requestedKind = null) {
   const families = {
     workout:{enabled:!!S.reminder?.on,validation:workoutReminderValidation(S)},
     measurement:{enabled:!!S.measurementReminders?.notifications,validation:measurementReminderValidation(S)},
+    custom:{enabled:(Array.isArray(S.customReminders) ? S.customReminders : []).some(r => r?.enabled),validation:customRemindersValidation(S)},
     deload:{enabled:!!S.deload?.on && S.deload?.notifications !== false,validation:{valid:true,reason:null}},
   }
   let soundSettings, verified = false
@@ -143,6 +181,7 @@ async function syncReminderNow(S, interactive = false, requestedKind = null) {
     if (interactive && requestable && ['prompt','prompt-with-rationale'].includes(perm.display)) perm = await LocalNotifications.requestPermissions()
     let soundError = null
     if (enabled && perm.display === 'granted') {
+      await registerReminderActions(LocalNotifications)
       try { soundSettings = await syncNativeSounds(S) } catch (error) {
         soundError = error
         try{soundSettings=await fallbackNativeSounds(S)}catch{/* Preserve existing alarms if even the silent channel is unavailable. */}
@@ -150,14 +189,27 @@ async function syncReminderNow(S, interactive = false, requestedKind = null) {
     }
     const decorate = notices => notices.map(n => {
       const sound = notificationSoundOptions(S,soundSettings,n.schedule?.at), iconColor = ACCENTS[S.accent] || ACCENTS.red
-      // getPending omits native channel/icon properties, so retain our applied identity in
+      // getPending omits native channel/icon/action properties, so retain our applied identity in
       // extra for reconciliation after reopening as well as within the current process.
-      return {...n,...sound,smallIcon:'ic_workout_notification',iconColor,extra:{...n.extra,tgymReminderAt:+n.schedule.at,tgymReminderStyle:JSON.stringify([sound.channelId || null,'ic_workout_notification',iconColor])}}
+      return {...n,...sound,smallIcon:'ic_workout_notification',iconColor,extra:{...n.extra,tgymReminderAt:+n.schedule.at,tgymReminderStyle:JSON.stringify([sound.channelId || null,'ic_workout_notification',iconColor,n.actionTypeId || null])}}
     }).sort((a,b)=>+a.schedule.at - +b.schedule.at || a.id - b.id)
+    const allocation = allocatePersistentNotices(S, now)
     families.deload.notices = deloadNotificationPlan(S, now).map(n => ({id:n.id, title:t('Deload week'), body:t('Deload: {0} – {1}. Follow your reduced training targets.',n.start,n.end), schedule:{at:n.at,allowWhileIdle:true},extra:{type:'deload'}}))
-    families.measurement.notices = measurementNotificationPlan(S, now).map(group => ({
-      id: group.id, title: t('Time to update your measurements'), body: group.labels.map(label => t(label)).join(', '),
-      schedule: { at: group.at, allowWhileIdle: true }, extra: { type: 'measurement', metrics: group.metrics },
+    families.measurement.notices = allocation.measurement.map(group => ({
+      id: group.id,
+      title: t(group.followUp ? 'Measurement still pending' : 'Time to update your measurements'),
+      body: group.labels.map(label => t(label)).join(', ') + (group.followUp ? ' · ' + t('Record it or postpone it.') : ''),
+      schedule: { at: group.at, allowWhileIdle: true },
+      actionTypeId: 'tgym-measurement',
+      extra: { type: 'measurement', metrics: group.metrics },
+    }))
+    families.custom.notices = allocation.custom.map(item => ({
+      id: item.id,
+      title: item.title,
+      body: (item.followUp ? t('Still pending') + ' · ' : '') + (item.note || t('Custom reminder')),
+      schedule: { at: item.at, allowWhileIdle: true },
+      ...(item.mode === 'confirm' ? { actionTypeId: 'tgym-custom-confirm' } : {}),
+      extra: { type: 'custom', id: item.reminderId, occurrence: item.occurrence, link: item.link },
     }))
     families.workout.notices = workoutNotificationPlan(S, now).map(notice => ({
       id: notice.id,

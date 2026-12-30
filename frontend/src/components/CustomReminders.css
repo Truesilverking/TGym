@@ -1,0 +1,23 @@
+.custom-reminder-list{list-style:none;margin:0 0 12px;padding:0;border-block:1px solid var(--sep)}
+.custom-reminder-item{display:flex;align-items:center;gap:8px;padding:10px 0;min-width:0}
+.custom-reminder-item+.custom-reminder-item{border-top:1px solid var(--sep)}
+.custom-reminder-info{display:grid;gap:3px;flex:1;min-width:0}
+.custom-reminder-info strong{font-size:14px;overflow-wrap:anywhere}
+.custom-reminder-info span{font-size:11px;line-height:1.4;color:var(--label-2);overflow-wrap:anywhere}
+.custom-reminder-controls{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.custom-reminder-add{margin-top:10px}
+.custom-reminder-add .btn{min-height:44px;width:100%}
+.custom-reminder-editor{display:grid;gap:12px}
+.custom-reminder-editor h3{margin:0 0 4px}
+.custom-reminder-editor .field-label{margin:0;font-size:12px;display:grid;gap:6px}
+.custom-reminder-editor .field{margin:0;min-height:48px}
+.custom-reminder-editor textarea.field{min-height:72px;resize:vertical}
+.custom-reminder-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.custom-day-chip{min-height:40px;border:1px solid var(--sep);border-radius:var(--r-sm);background:var(--surface-2);color:var(--label-2);font-size:12px;font-weight:600}
+.custom-day-chip.active{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+.custom-reminder-interval{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.custom-reminder-interval>.field-label:last-child{grid-column:1/-1}
+.custom-reminder-editor-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+.custom-reminder-editor-actions .btn{min-height:44px}
+.reminder-metric-time{grid-column:1/-1;display:grid;gap:8px}
+.reminder-inline-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:600;min-height:40px}
